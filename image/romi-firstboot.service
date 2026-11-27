@@ -1,0 +1,15 @@
+[Unit]
+# Installed by cloud-init (user-data from build-image.sh). Re-runs every boot
+# until /var/lib/romi/firstboot.done exists.
+Description=Romi first-boot install (ROS 2 Kilted + romi_base)
+After=network-online.target time-sync.target
+Wants=network-online.target
+ConditionPathExists=!/var/lib/romi/firstboot.done
+
+[Service]
+Type=oneshot
+ExecStart=/bin/bash /boot/firmware/romi/firstboot.sh
+TimeoutStartSec=3h
+
+[Install]
+WantedBy=multi-user.target

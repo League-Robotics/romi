@@ -1,0 +1,23 @@
+build/
+install/
+log/
+__pycache__/
+.pytest_cache/
+*.img
+*.img.partial
+.DS_Store
+
+# Disk images and compressed images (large; built locally, never committed)
+*.img.xz
+*.img.gz
+*.img.zip
+*.iso
+*.dmg
+*.qcow2
+*.raw
+*.xz
+*.zst
+
+# Local env / secrets
+.env
+.env.*

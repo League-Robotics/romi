@@ -1,0 +1,17 @@
+[Unit]
+# Installed by image/firstboot.sh.
+Description=Pololu Romi 32U4 base driver (/romi/cmd_vel -> motors; odom, battery out)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=jtl
+Environment=ROS_DOMAIN_ID=42
+Environment=ROS_LOCALHOST_ONLY=0
+ExecStart=/bin/bash -c 'source /opt/ros/kilted/setup.bash && source /home/jtl/romi_ws/install/setup.bash && exec ros2 run romi_base romi_base --ros-args -r __ns:=/romi -p frame_prefix:=romi/ -p max_wheel_speed:=0.5'
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

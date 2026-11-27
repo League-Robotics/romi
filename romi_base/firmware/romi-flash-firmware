@@ -1,0 +1,62 @@
+#!/usr/bin/env bash
+# romi-flash-firmware [HEX] — flash romi_ros_fw onto the Romi 32U4 from the Pi.
+#
+# Needs a USB cable from the Pi to the 32U4's micro-USB port: the 40-pin
+# header carries only I2C and power. Installed to /usr/local/sbin by
+# image/firstboot.sh (and deploy.sh --flash).
+#
+# Exit codes: 0 flashed, 2 no 32U4 on USB (cable missing), 1 anything else.
+set -euo pipefail
+
+HEX=${1:-/opt/romi/romi_ros_fw.hex}
+STAMP=/var/lib/romi/firmware.sha256
+SERVICE=romi-base
+VID=1ffb   # Pololu
+
+[[ $EUID -eq 0 ]] || { echo "run as root (sudo)" >&2; exit 1; }
+[[ -f "$HEX" ]] || { echo "no firmware file $HEX" >&2; exit 1; }
+
+# The 32U4's USB serial port, by Pololu's vendor ID.
+find_port() {
+  local d
+  for d in /dev/ttyACM*; do
+    [[ -e "$d" ]] || continue
+    if udevadm info -q property -n "$d" 2>/dev/null | grep -qi "^ID_VENDOR_ID=$VID"; then
+      echo "$d"; return 0
+    fi
+  done
+  return 1
+}
+
+port=$(find_port) || { echo "no Romi 32U4 on USB (is the Pi->32U4 USB cable plugged in?)" >&2; exit 2; }
+
+restart=0
+if systemctl is-active --quiet "$SERVICE"; then
+  systemctl stop "$SERVICE"; restart=1
+fi
+trap '[[ $restart -eq 1 ]] && systemctl start "$SERVICE"' EXIT
+
+# Opening the port at 1200 baud resets the 32U4 into its bootloader, which
+# then re-enumerates (often under another ttyACM name) for about 8 seconds.
+echo "resetting $port into the bootloader"
+stty -F "$port" 1200 || true
+# Wait for the application's port to drop off USB, then for the bootloader's
+# port to appear; otherwise we could hand avrdude the old, vanishing port.
+for _ in $(seq 20); do
+  find_port >/dev/null || break
+  sleep 0.1
+done
+boot=""
+for _ in $(seq 40); do
+  sleep 0.25
+  boot=$(find_port) && break
+done
+[[ -n "$boot" ]] || { echo "bootloader did not appear" >&2; exit 1; }
+sleep 0.5
+
+echo "flashing $HEX via $boot"
+avrdude -p atmega32u4 -c avr109 -P "$boot" -b 57600 -D -U "flash:w:${HEX}:i"
+
+mkdir -p "$(dirname "$STAMP")"
+sha256sum "$HEX" | awk '{print $1}' > "$STAMP"
+echo "flashed; firmware stamp $(cat "$STAMP")"
