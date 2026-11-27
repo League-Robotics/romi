@@ -1,0 +1,1 @@
+/Users/eric/proj/robot-projects/romi/.agents/skills/consolidate-architecture/SKILL.md
