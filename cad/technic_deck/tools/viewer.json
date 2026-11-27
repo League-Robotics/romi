@@ -1,0 +1,27 @@
+{
+  "title": "Romi Technic deck (third draft)",
+  "sub": "Two printed half-round decks with a full 8 mm Technic hole grid, on the Romi's own #2-56 standoffs in place of Pololu's expansion plates (3560).",
+  "stl_dir": "@STL@",
+  "size_of": ["deck_front", "deck_rear"],
+  "size_note": "both decks together (across × front to back × tall)",
+  "axes": [["x", "across, to the robot's right; 0 the centre line"], ["y", "forward; 0 the axle line, where the two halves meet"], ["z", "up; 0 the decks' underside (the face that prints on the bed), 43.5 above the chassis deck (2 above Pololu's)"]],
+  "ends": ["left wheel", "right wheel"],
+  "groups": [
+    {"name": "Print", "items": [
+      {"id": "front", "label": "Front deck", "note": "124 pin holes down through it, 8 in from the seam face. Flat underside; the standoffs come 1.4 up into it", "move": 1, "meshes": [["deck_front", "#e8c547"]]},
+      {"id": "rear", "label": "Rear deck", "note": "122 pin holes down through it, 8 in from the seam face. Standoffs come 2.53 up into it over the control board, 1.4 at the rim", "move": 1, "meshes": [["deck_rear", "#e89a47"]]}
+    ]},
+    {"name": "Hardware", "items": [
+      {"id": "standoffs", "label": "#2-56 standoffs", "note": "Six 1.5 in, and two 1 in on the control board (sizes from Pololu's page; drawn, not measured)", "meshes": [["standoffs", "#b9bec4"]]},
+      {"id": "nuts", "label": "#2-56 nuts", "note": "Dropped into the hex pockets from the top", "move": 1, "meshes": [["nuts", "#6f767d"]]}
+    ]},
+    {"name": "Romi (Pololu's STEP)", "items": [
+      {"id": "chassis", "label": "Chassis and motor housings", "note": "Battery box at the rear", "move": -1, "meshes": [["ref_chassis", "#3a3f45"], ["ref_contacts", "#9aa0a6"]]},
+      {"id": "wheels", "label": "Wheels", "note": "70 mm; they come up through the notches", "move": -1, "meshes": [["ref_wheels", "#d9d9d9"]]},
+      {"id": "caster", "label": "Ball caster", "note": "As in Pololu's model, at the front", "move": -1, "meshes": [["ref_caster", "#7a8088"]]}
+    ]},
+    {"name": "For comparison", "items": [
+      {"id": "pololu", "label": "Pololu's expansion plates", "note": "The parts these replace, in the same place. Switch the decks off to see them", "mode": "off", "meshes": [["ref_pololu_plates", "#4a6fa5"]]}
+    ]}
+  ]
+}
