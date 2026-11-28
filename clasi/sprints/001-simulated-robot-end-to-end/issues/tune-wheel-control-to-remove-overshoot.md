@@ -1,5 +1,8 @@
 ---
-status: pending
+status: in-progress
+sprint: '001'
+tickets:
+- 001-019
 ---
 
 # Tune the wheel control loops to remove speed overshoot and swing-back

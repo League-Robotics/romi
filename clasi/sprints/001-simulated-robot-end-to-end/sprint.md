@@ -29,6 +29,7 @@ issues:
 - sim-bring-up-and-end-to-end-tests.md
 - arduino-sketch-and-size-check.md
 - vendor-upstream-wpilib-romi-reference.md
+- tune-wheel-control-to-remove-overshoot.md
 ---
 <!-- CLASI: Before changing code or making plans, review the SE process in CLAUDE.md -->
 
@@ -269,6 +270,12 @@ because it records the final size numbers. If fixed-point still does not fit,
 018 throws an exception with numbers and the options (feature cuts).
 Risk update: risk (1) below materialised and is now tracked in ticket 018.
 
+**Revision (stakeholder request, 2026-11-27): ticket 019.** Square-tour charts
+show wheel-speed overshoot and swing-back at stops, so ticket 019 tunes the
+firmware wheel control loops inside `firmware/core/src/motion` (no wire or
+contract change); it depends on 003 and 018 and its square-tour thresholds are
+sequenced after 017 merges.
+
 ### Architecture Review (self, full)
 
 - **Consistency**: sections match the ticket ownership table; spec sections
@@ -402,6 +409,7 @@ None.
 | 015 | Link client and planner against real-time simulated robot with fault injection | 006, 007, 011 | 4 |
 | 016 | romi_base node against the simulated robot in the ROS container | 011, 012 | 4 |
 | 018 | Fit the firmware in the 32U4: fixed-point motion engine and size trims | 011 | 4 |
+| 019 | Tune the wheel control loops: no overshoot, no swing-back | 003, 018 | 5 |
 | 017 | One-command compose bring-up, end-to-end tests and run document | 013, 014, 015, 016, 018 | 5 |
 
 Tickets within a group touch disjoint paths (each ticket lists its owned
