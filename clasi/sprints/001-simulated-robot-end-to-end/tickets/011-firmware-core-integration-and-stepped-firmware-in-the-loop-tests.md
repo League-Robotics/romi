@@ -1,11 +1,22 @@
 ---
-id: "011"
-title: "Firmware core integration and stepped firmware-in-the-loop tests"
-status: open
-use-cases: [SUC-001, SUC-003, SUC-008, SUC-010]
-depends-on: ["002", "003", "004", "005", "010"]
-github-issue: ""
-issue: [firmware-core-motion.md, firmware-core-link-and-telemetry.md]
+id: '011'
+title: Firmware core integration and stepped firmware-in-the-loop tests
+status: in-progress
+use-cases:
+- SUC-001
+- SUC-003
+- SUC-008
+- SUC-010
+depends-on:
+- '002'
+- '003'
+- '004'
+- '005'
+- '010'
+github-issue: ''
+issue:
+- firmware-core-motion.md
+- firmware-core-link-and-telemetry.md
 completes_issue: true
 ---
 <!-- CLASI: Before changing code or making plans, review the SE process in CLAUDE.md -->
