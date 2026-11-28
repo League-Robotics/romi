@@ -1,0 +1,29 @@
+# Default parameters of the romi_base node (all lengths SI: metres, m/s, rad).
+romi_base:
+  ros__parameters:
+    link_mode: auto            # usb | uart | auto
+    usb_port: /dev/ttyACM0     # pty path in simulation
+    uart_port: /dev/ttyAMA0
+    usb_baud: 115200
+    uart_baud: 250000
+    tlm_period_ms: 20
+    timeout_margin_pct: 50
+    track_width_m: 0.141
+    wheel_diameter_m: 0.070
+    counts_per_rev: 1440.0
+    max_wheel_speed: 0.5       # m/s, placeholder until measured (spec 3.8)
+    max_v: 0.4
+    max_omega: 4.0
+    max_accel: 1.0
+    max_alpha: 10.0
+    queue_depth: 4
+    default_cruise: 0.2
+    default_goto_speed: 0.2
+    default_arrive: 0.02
+    claim_lease_default_s: 5.0
+    claim_lease_max_s: 60.0
+    cmd_vel_expiry_ms: 250
+    max_jog_expiry_ms: 2000
+    odom_frame: romi/odom
+    base_frame: romi/base_link
+    publish_tf: true
