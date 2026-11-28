@@ -49,7 +49,8 @@ OVERSHOOT_MIN_UNITS = 30        # 3 mm: smaller overshoot is not corrected
 CORRECTION_SPEED_MM_S = 50.0
 LATCH_FRAMES = 3                # frames of ESTOP_LATCHED before aborting
 HOLD_FRAMES = 2                 # frames to wait after a QUEUE_FULL
-STALE_FRAMES = 3                # frames of lower queue before resync
+STALE_FRAMES = 6                # frames of lower queue before resync (must exceed the
+                                # link client's SEG_DONE inference grace, 3 frames)
 
 
 @dataclass
@@ -79,6 +80,8 @@ class _Pending:
     cmd: Command
     req: _Req
     final: bool = False
+    acked: bool = False     # the 32U4 accepted it (OK ack seen); only then can the
+                            # queue depth in telemetry be compared with it
 
 
 @dataclass
@@ -101,6 +104,7 @@ class MotionPlanner:
         self._tlm: Optional[FastTelemetry] = None
         self._hold_frames = 0
         self._stale = 0
+        self._resynced = 0   # segments dropped by resync that an inferred SEG_DONE may still report
         self._emitted_this_update = False
 
     # --- public API -----------------------------------------------------------
@@ -160,6 +164,10 @@ class MotionPlanner:
             return
         if reason not in (SegReason.DONE, SegReason.TIMEOUT):
             return
+        if getattr(done, "inferred", False) and self._resynced > 0:
+            # the resync already accounted for this segment: do not count it twice
+            self._resynced -= 1
+            return
         if not self._inflight:
             return
         seg = self._inflight.popleft()
@@ -178,6 +186,19 @@ class MotionPlanner:
                     return
         if req.planned and req.done_segs >= req.total_segs and req.kind == "x":
             self._finish(req, Reason.DONE, "")
+
+    def on_acked(self, command: Command) -> None:
+        """The 32U4 acknowledged ``command`` with OK: it is now in its queue
+        (or already executing). Until then the stale-queue resync must not
+        treat the segment as finished."""
+        for e in self._inflight:
+            if e.cmd is command:
+                e.acked = True
+                return
+        for e in self._inflight:
+            if e.cmd == command and not e.acked:
+                e.acked = True
+                return
 
     def on_rejected(self, command: Command, status: int) -> None:
         entry = next((e for e in self._inflight if e.cmd is command), None)
@@ -292,6 +313,7 @@ class MotionPlanner:
         self._inflight.clear()
         self._tail = (0, 0)
         self._hold_frames = 0
+        self._resynced = 0
 
     def _finish(self, req: _Req, reason: Reason, text: str) -> None:
         if req in self._reqs:
@@ -548,24 +570,26 @@ class MotionPlanner:
             p.req.frames_since_emit = max(p.req.frames_since_emit, 0)
 
     def _resync(self, tlm: FastTelemetry) -> None:
-        """If the 32U4 reports a shorter queue than the planner believes for
-        several consecutive frames with no new emission, a SegDone was lost:
-        drop the oldest in-flight entries."""
-        if self._emitted_this_update:
+        """If the 32U4 reports a shorter queue than the number of segments the
+        planner knows it ACKNOWLEDGED, for several consecutive frames with no
+        new emission, a SegDone was lost: drop the oldest acknowledged entries.
+        A segment still waiting for its ACK (the link resends until acked) is
+        not in the 32U4's queue yet and must never be counted as finished."""
+        acked = [e for e in self._inflight if e.acked]
+        if self._emitted_this_update or len(acked) <= tlm.queue:
             self._stale = 0
             return
-        if len(self._inflight) > tlm.queue:
-            self._stale += 1
-            if self._stale >= STALE_FRAMES:
-                while len(self._inflight) > tlm.queue:
-                    seg = self._inflight.popleft()
-                    seg.req.done_segs += 1
-                    if (seg.final and seg.req.kind == "x" and seg.req.planned
-                            and seg.req.done_segs >= seg.req.total_segs):
-                        self._finish(seg.req, Reason.DONE, "")
-                self._stale = 0
-        else:
-            self._stale = 0
+        self._stale += 1
+        if self._stale < STALE_FRAMES:
+            return
+        for seg in acked[: len(acked) - tlm.queue]:
+            self._inflight.remove(seg)
+            self._resynced += 1
+            seg.req.done_segs += 1
+            if (seg.final and seg.req.kind == "x" and seg.req.planned
+                    and seg.req.done_segs >= seg.req.total_segs):
+                self._finish(seg.req, Reason.DONE, "")
+        self._stale = 0
 
 
 def create_planner(limits: Limits) -> Planner:

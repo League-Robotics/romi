@@ -1,7 +1,7 @@
 ---
 id: '006'
 title: Motion planner (pure Python)
-status: in-progress
+status: done
 use-cases:
 - SUC-003
 depends-on:
@@ -39,3 +39,29 @@ pure Python, no ROS, no IO, no wall-clock (time passed in). Output are
 ## Testing
 
 - **Verification command**: `uv run pytest python/romi_planner`
+
+## Reopened (resync under corruption, stalled wheel)
+
+Found by ticket 016: with 0.3% byte corruption the ROS goals finished DONE early.
+
+- **Root cause.** `_resync` compared `len(inflight)` with the telemetry queue depth and,
+  after 3 frames, treated the excess as "SEG_DONE lost". The link client resends a SEG
+  every 100 ms until ACKed, one reliable command at a time, so a SEG still waiting for
+  its ACK is legitimately absent from the 32U4 queue: it was counted as finished (goal
+  DONE at 0 mm, or later segments mis-matched, giving TIMEOUT). Reproduced
+  deterministically (`test_planner_acks.py`, link latency / ack delay / lost SEG_DONE,
+  with and without the client's inferred report) and against the real-time sim
+  (`pi_logic/test_faults.py::test_repeated_moves_never_finish_early_over_a_corrupted_link`).
+- **Fix.** The planner now distinguishes sent / acknowledged / done: each in-flight
+  segment has an `acked` flag set by the new `Planner.on_acked(command)` (additive to
+  the frozen `api.py`; called by romi_base's `_on_ack` and the pi-logic rig on an OK
+  ack). Resync only drops *acknowledged* segments beyond the reported queue depth, and
+  only after 6 frames (> the link client's 3-frame SEG_DONE inference grace, so the
+  inferred report normally fires first). If resync does drop a segment, the next
+  inferred SEG_DONE is swallowed (`_resynced` credit) so the two inference mechanisms
+  never count one segment twice.
+- **Stalled wheel.** The firmware now ends a blocked SEG with TIMEOUT; the planner
+  already maps that to `Reason.TIMEOUT`. `test_stalled_wheel_times_out_with_the_default_deadline`
+  passes unchanged; both xfail markers removed from `tests/integration/ros/test_faults.py`.
+- Known limit (not fixed): a late real SEG_DONE arriving after the client already
+  inferred one would still double-count; the planner has no seg ids to tell them apart.

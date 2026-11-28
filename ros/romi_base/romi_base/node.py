@@ -455,11 +455,14 @@ class RomiBaseNode(Node):
         except Exception as exc:
             self.get_logger().warning(f"{type(cmd).__name__} not acknowledged: {exc}")
             return
-        if ack.status != Status.OK:
-            self.get_logger().warning(
-                f"{type(cmd).__name__} rejected by the robot: status {int(ack.status)}")
+        if ack.status == Status.OK:
             if isinstance(cmd, Seg):
-                self._planner.on_rejected(cmd, ack.status)
+                self._planner.on_acked(cmd)
+            return
+        self.get_logger().warning(
+            f"{type(cmd).__name__} rejected by the robot: status {int(ack.status)}")
+        if isinstance(cmd, Seg):
+            self._planner.on_rejected(cmd, ack.status)
 
     def _pose(self) -> tuple:
         t = self._last_fast

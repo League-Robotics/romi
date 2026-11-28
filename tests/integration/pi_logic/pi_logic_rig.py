@@ -113,8 +113,11 @@ class Rig:
                 self.sent.append((cmd, exc))
                 return
             self.sent.append((cmd, ack))
-            if ack.status != m.Status.OK and isinstance(cmd, m.Seg):
-                self.planner.on_rejected(cmd, ack.status)
+            if isinstance(cmd, m.Seg):
+                if ack.status == m.Status.OK:
+                    self.planner.on_acked(cmd)
+                else:
+                    self.planner.on_rejected(cmd, ack.status)
 
     def submit(self, request):
         with self.lock:
