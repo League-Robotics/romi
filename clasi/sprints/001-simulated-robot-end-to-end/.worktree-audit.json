@@ -75,10 +75,11 @@
     },
     {
       "ticket_id": "013",
-      "state": "in_progress",
+      "state": "cleaned_up",
       "path": "/Users/eric/proj/robot-projects/worktree-001-013",
       "branch": "ticket/001-013-wpilib-bridge-and-robotpy-container-proo",
-      "created_at": "2026-11-28T02:23:49.512059+00:00"
+      "created_at": "2026-11-28T02:23:49.512059+00:00",
+      "merged_at": "2026-11-28T02:42:21.063204+00:00"
     },
     {
       "ticket_id": "014",
