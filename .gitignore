@@ -21,3 +21,12 @@ __pycache__/
 # Local env / secrets
 .env
 .env.*
+
+# Build outputs
+build/
+node_modules/
+.venv/
+*.egg-info/
+ros/**/build/
+ros/**/install/
+ros/**/log/

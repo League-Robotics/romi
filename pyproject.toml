@@ -1,0 +1,54 @@
+# uv workspace for the pure-Python packages. `uv run pytest` runs every
+# package's tests (python/*/tests) with no ROS installed.
+[project]
+name = "romi-workspace"
+version = "0.1.0"
+description = "Romi robot software: Python workspace root"
+requires-python = ">=3.10"
+dependencies = []
+
+[dependency-groups]
+dev = [
+  "pytest>=8",
+  "pytest-timeout",
+  "pytest-asyncio",
+  "pillow",
+  "numpy",
+  "aiohttp",
+  "websockets",
+  "pyserial",
+  "romi_proto",
+  "romi_link",
+  "romi_planner",
+  "romi_simtools",
+]
+
+[tool.uv]
+package = false
+
+[tool.uv.workspace]
+members = ["python/*"]
+
+[tool.uv.sources]
+romi_proto = { workspace = true }
+romi_link = { workspace = true }
+romi_planner = { workspace = true }
+romi_simtools = { workspace = true }
+
+[tool.pytest.ini_options]
+# importlib mode: test files in different packages may share a basename.
+# Shared test helpers (e.g. a FakePeer) go in the package's tests/ directory
+# and are importable by module name because every tests/ dir is on pythonpath;
+# keep helper module names unique across the repository.
+addopts = "--import-mode=importlib"
+testpaths = ["python"]
+asyncio_mode = "auto"
+# ROS packages keep their pure-Python modules importable without rclpy, so
+# `uv run pytest ros/romi_base/test/pure` works on the host. tools/ holds
+# tools/synthcam (ticket 008).
+pythonpath = [
+  "python/romi_proto/tests", "python/romi_link/tests",
+  "python/romi_planner/tests", "python/romi_simtools/tests",
+  "ros/romi_base", "ros/romi_wpilib_bridge", "ros/romi_web_gateway",
+  "tools",
+]

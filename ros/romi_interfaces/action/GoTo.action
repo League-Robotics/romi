@@ -1,0 +1,28 @@
+# Drive to a point (spec 4 go_to_r / go_to_w). Action: /romi/go_to
+uint8 FRAME_ROBOT=0       # x forward, y left, relative to the pose at acceptance
+uint8 FRAME_WORLD=1       # the odometry frame (romi/odom)
+
+uint8 REASON_DONE=0       # arrived within `arrive`
+uint8 REASON_STOP=1
+uint8 REASON_TIMEOUT=2
+uint8 REASON_ESTOP=3
+uint8 REASON_ABORTED=4
+uint8 REASON_REJECTED=5
+
+uint8 frame               # FRAME_*
+bool replace              # false = chain, true = replace
+float32 x                 # m
+float32 y                 # m
+float32 speed             # m/s, peak wheel speed; 0 = configured default
+float32 arrive            # m, arrival tolerance; 0 = configured default
+float32 timeout           # s; 0 = derive from distance and speed
+string claim_token
+---
+uint8 reason              # REASON_*
+string message
+float32 x                 # m, final pose in the odometry frame
+float32 y
+float32 yaw               # rad
+---
+float32 distance_remaining  # m to the target
+float32 heading_error       # rad, bearing to the target minus current heading

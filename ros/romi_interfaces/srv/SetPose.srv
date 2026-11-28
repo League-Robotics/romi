@@ -1,0 +1,8 @@
+# Overwrite the 32U4's pose estimate (SET_POSE). Service: /romi/set_pose
+# Odometry is reported relative to the pose set here.
+float32 x             # m
+float32 y             # m
+float32 yaw           # rad, counter-clockwise positive
+---
+bool success
+string message

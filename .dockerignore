@@ -1,0 +1,13 @@
+.git
+build
+.venv
+node_modules
+__pycache__
+*.egg-info
+ros/build
+ros/install
+ros/log
+*.img
+*.img.xz
+cad
+clasi

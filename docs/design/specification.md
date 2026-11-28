@@ -369,31 +369,62 @@ Telemetry (section 9) reports at least:
 The yaw rate ramps over whatever duration the distance dictates, so it can
 exceed the yaw acceleration limit on its own. Rule 1 applies to it as well.
 
-## 6. ROS interface on `romi_base` (PROPOSED)
+## 6. ROS interface on `romi_base` (SETTLED)
+
+Settled in sprint 001 ticket 001; the definitions are the package
+`ros/romi_interfaces` and are frozen (changes go through a ticket exception).
+Units on the ROS side are SI: metres, m/s, radians, rad/s, seconds. Fields whose
+name ends in `_ms` are milliseconds. `romi_base` converts to the wire units of
+section 14. All names are absolute, under `/romi/`.
 
 Commands:
 
-| Interface | Type | Purpose |
+| Name | Type | Purpose |
 |---|---|---|
-| `cmd_vel` | standard Twist | velocity driving; becomes a jog with a short expiry |
-| move action | custom | distance-bound moves with chain or replace, an id and a completion reason (`stop`, `timeout`, `estop`, `aborted`) |
-| wheel command | custom | raw wheel speeds, for the WPILib bridge |
-| claim | custom service | take control of the robot (section 10) |
+| `/romi/cmd_vel` | `geometry_msgs/Twist` | velocity driving; becomes a jog with a short expiry. Accepted ONLY while no claim lease is held. |
+| `/romi/drive` | `romi_interfaces/DriveCommand` (`vx`, `omega`, `expiry_ms`, `claim_token`) | body-velocity jog for a bounded time (`move_v`); the claim token must match the lease holder |
+| `/romi/wheel_cmd` | `romi_interfaces/WheelCommand` (`left`, `right` m/s, `expiry_ms`, `claim_token`) | raw wheel speeds, closed loop (`wheels_v`); for the WPILib bridge |
+| `/romi/move` | action `romi_interfaces/Move` | `move_x` (body mode: `distance`, `rotation`) and `wheels_x` (wheel mode: `left_distance`, `right_distance`); `cruise`, `timeout`, `replace` (false = chain), `claim_token`. Result `reason`: `done`, `stop`, `timeout`, `estop`, `aborted` or `rejected`, plus distance and rotation achieved. Feedback: distance and rotation done, queue depth. |
+| `/romi/go_to` | action `romi_interfaces/GoTo` | `go_to_r` / `go_to_w` (`frame` robot or world), `x`, `y`, `speed`, `arrive`, `timeout`, `replace`, `claim_token`; same result reasons |
+| `/romi/claim` | service `romi_interfaces/Claim` (`owner`, `lease_s`, `token` in; `granted`, `token`, `lease_expires`, `holder`, `message` out) | take control (section 10); renew by repeating the request with the token |
+| `/romi/release` | service `romi_interfaces/Release` | give the claim back |
+| `/romi/stop`, `/romi/estop`, `/romi/estop_clear` | service `std_srvs/Trigger` | stop, emergency stop, clear the latch. Accepted from anyone, claimed or not (safety). |
+| `/romi/set_pose` | service `romi_interfaces/SetPose` | overwrite the 32U4 pose estimate |
+| `/romi/leds` | `romi_interfaces/Leds` (`mask`, `values`) | the three LEDs; no claim needed |
+| `/romi/play` | `std_msgs/String` | buzzer notes (unchanged from the I2C design) |
+| `/romi/joy` | `sensor_msgs/Joy` | gamepad pass-through: the gateway publishes it, the WPILib bridge consumes it as the driver-station joystick |
 
-State, republished from the 32U4's telemetry as standard messages:
+Claim rules. The Claim `token` is chosen by `romi_base` and is the secret a
+driver puts into `DriveCommand`, `WheelCommand`, `Move` and `GoTo`. While a lease
+is held, `cmd_vel` and commands with another token are refused (service errors
+and rejected goals say why). A lease that is not renewed before `lease_expires`
+lapses; the robot is then stopped and may be claimed again. `Move`/`GoTo` goals
+with a `replace` flag act on the queue as section 4 describes.
 
-- `nav_msgs/Odometry` and TF, from the 32U4's pose estimate;
-- `sensor_msgs/Imu`, from the raw gyro and accelerometer;
-- `sensor_msgs/JointState`, for the wheels;
-- `sensor_msgs/BatteryState`;
-- buttons, as today;
-- bump and skid events, which have no standard message, as a small custom
-  one.
+State, republished from the 32U4's telemetry (sensor data uses best-effort QoS,
+`status` is transient-local):
 
-`/romi/play` (buzzer) remains.
+| Name | Type | Content |
+|---|---|---|
+| `/romi/odom`, TF | `nav_msgs/Odometry`, `romi/odom` to `romi/base_link` | the 32U4's pose estimate |
+| `/romi/imu` | `sensor_msgs/Imu` | raw gyro and accelerometer scaled with the constants of `romi_fw/hal.h` (gyro 8.75 mdps/count, accel 0.061 mg/count) |
+| `/romi/joint_states` | `sensor_msgs/JointState` | wheel positions (rad) and velocities (rad/s) |
+| `/romi/encoders` | `romi_interfaces/Encoders` | raw counts, measured and reference wheel velocities (m/s) |
+| `/romi/battery` | `sensor_msgs/BatteryState` | |
+| `/romi/buttons` | `std_msgs/UInt8MultiArray` | `[A, B, C]`, each 0 or 1 (as before) |
+| `/romi/bump` | `romi_interfaces/Bump` | one message per impact or skid event (kind, cumulative count, raw peak) |
+| `/romi/status` | `romi_interfaces/RomiStatus` | link state, port, device name and uid, estop, claimed and owner, raw flags, lost frames |
+
 - A non-ROS external program uses an HTTP/WebSocket gateway that translates
-  to the same calls. Candidates: `rosbridge_suite` and `web_video_server`
-  (**UNVERIFIED** for ROS 2 Kilted).
+  to the same calls (`docs/design/gateway-api.md`). `rosbridge_suite` and
+  `web_video_server` remain candidates, **UNVERIFIED** for ROS 2 Kilted
+  (checked in the gateway ticket).
+
+Decisions made while settling this section: a normal completion is reason
+`done` (the original list `stop`, `timeout`, `estop`, `aborted` had no value for
+it), and `rejected` reports a goal refused before anything was sent;
+`WheelCommand` speeds are m/s (SI) and not mm/s; `cruise` is the peak wheel
+speed in both `Move` modes.
 
 ## 7. Web interface
 
@@ -492,6 +523,16 @@ against. They were chosen by the team lead, not the stakeholder, and can be
 changed in one place: the protocol definition is a single table that the C++
 and Python codecs are both generated from or tested against (shared test
 vectors).
+
+Implemented in sprint 001 ticket 001 as `protocol/protocol.json` (the table),
+`firmware/core/include/romi_fw/messages.h` and
+`python/romi_proto/src/romi_proto/messages.py` (the mirrors), and
+`protocol/vectors/frames.json` (shared test vectors, ticket 002). Details the
+section left open and the contract decided: `usb_baud` 115200 (never 1200);
+`SEG_DONE.flags` bits 0 acceleration-limited, 1 overshoot non-zero, 2 saturated;
+`ACK` for a rejected command carries the status in its payload and echoes
+`seq`; status code 1 is reserved; the report counter in `TLM_*` and `SEG_DONE`
+is the frame `seq`.
 
 ### 14.1 Frame
 

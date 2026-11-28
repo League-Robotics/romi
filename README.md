@@ -12,12 +12,29 @@ ROS 2 for the Pololu Romi: a Raspberry Pi 4 on the Romi chassis with a Romi
 
 ## Layout
 
-- [romi_base/](romi_base/): the ROS package. `driver.py` (the node), `a_star.py`
-  (I2C to the 32U4), `kinematics.py`, `drive.py` (timed drive command).
-  [romi_base/firmware/](romi_base/firmware/): the 32U4 sketch `romi_ros_fw`, its
-  built `.hex` (rebuild with `build.sh`, needs Docker) and `romi-flash-firmware`.
-- [image/](image/): builds the SD card image.
-- [deploy.sh](deploy.sh): push code changes to the running robot.
+Design: [docs/design/](docs/design/) (overview, specification, use cases, and the
+gateway and simulator contracts).
+
+| Path | Contents |
+|---|---|
+| `firmware/core/` | portable 32U4 firmware core (C++11, no heap): `include/romi_fw/` contracts, `src/{codec,motion,link}` and the `Firmware` facade |
+| `firmware/arduino/` | the thin Arduino sketch and Hal for the 32U4, AVR size check |
+| `sim/` | the simulated robot `romi_sim` (plant, ptys, control channel) |
+| `protocol/` | `protocol.json` (the wire protocol table) and shared test `vectors/` |
+| `python/` | pure-Python packages, a uv workspace: `romi_proto` (messages, codec), `romi_link` (link client), `romi_planner`, `romi_simtools` |
+| `ros/` | ROS 2 packages: `romi_interfaces`, `romi_base`, `romi_wpilib_bridge`, `romi_web_gateway` |
+| `web/`, `tools/` | browser pages; tools (synthetic camera, bench scripts) |
+| `reference/` | vendored upstream references (WPILib Romi) |
+| `docker/` | container images (`ros-kilted`; more per ticket) |
+| `scripts/` | `test-all.sh`, `ros-container.sh`, `tests.d/` |
+| `tests/` | `cpp/` (doctest, per area), `integration/`, `e2e/` |
+| `legacy/` | the old I2C-link `romi_base` (ignored by colcon); see `legacy/romi_base_i2c/` |
+| `image/`, `deploy.sh` | SD card image and deploy tooling (still the old I2C design, bench issue) |
+
+Run the tests: `scripts/test-all.sh` (all levels) or `scripts/test-all.sh cpp`
+(also `python`, `ros`, ...; each level is a script in `scripts/tests.d/`).
+Python: `uv run pytest`. ROS packages build and test in a Kilted container:
+`scripts/ros-container.sh colcon test`.
 
 ## Make a card
 

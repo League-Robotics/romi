@@ -1,0 +1,5 @@
+# Give the claim back early. Service: /romi/release
+string token
+---
+bool success
+string message

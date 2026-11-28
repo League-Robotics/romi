@@ -1,0 +1,32 @@
+# Distance-bound move (spec 4 move_x / wheels_x). Action: /romi/move
+# Body mode: travel `distance` along the heading while turning through
+# `rotation`. Wheel mode: each wheel travels left_distance / right_distance.
+# `cruise` is the peak WHEEL speed of the trapezoidal profile in both modes.
+uint8 MODE_BODY=0
+uint8 MODE_WHEELS=1
+
+uint8 REASON_DONE=0       # reached its distance and heading
+uint8 REASON_STOP=1       # ended by /romi/stop
+uint8 REASON_TIMEOUT=2
+uint8 REASON_ESTOP=3
+uint8 REASON_ABORTED=4    # replaced by another goal, preempted, or link lost
+uint8 REASON_REJECTED=5   # refused before starting: limits, bad claim token, not connected
+
+uint8 mode
+bool replace              # false = chain after queued motion, true = replace it
+float32 distance          # m   (body mode)
+float32 rotation          # rad, counter-clockwise positive (body mode)
+float32 left_distance     # m   (wheel mode)
+float32 right_distance    # m   (wheel mode)
+float32 cruise            # m/s, peak wheel speed; 0 = use the configured default
+float32 timeout           # s; 0 = derive from the profile
+string claim_token
+---
+uint8 reason              # REASON_*
+string message
+float32 distance          # m travelled by the body, from odometry
+float32 rotation          # rad turned
+---
+float32 distance          # m done so far
+float32 rotation          # rad done so far
+uint8 queue               # segments queued in the 32U4

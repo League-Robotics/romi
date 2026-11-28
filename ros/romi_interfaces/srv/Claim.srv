@@ -1,0 +1,12 @@
+# Take or renew control of the robot (spec 10). Service: /romi/claim
+# First claim: leave token empty. Renew: repeat with the token you were given
+# before the lease expires. Commands carrying any other token are refused.
+string owner          # who is asking (free text, shown in status)
+float32 lease_s       # requested lease, s; romi_base clamps to its maximum
+string token          # "" for a new claim, else the token being renewed
+---
+bool granted
+string token          # the claim token to put in commands (same on renewal)
+builtin_interfaces/Time lease_expires
+string holder         # current holder's owner string (useful when refused)
+string message

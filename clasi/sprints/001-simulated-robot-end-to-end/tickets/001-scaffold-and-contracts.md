@@ -1,10 +1,12 @@
 ---
-id: "001"
-title: "Scaffold and contracts"
-status: open
-use-cases: [SUC-001, SUC-010]
+id: '001'
+title: Scaffold and contracts
+status: done
+use-cases:
+- SUC-001
+- SUC-010
 depends-on: []
-github-issue: ""
+github-issue: ''
 issue: repo-layout-and-build-scaffold.md
 completes_issue: true
 ---
@@ -119,13 +121,13 @@ setup.py/cfg, resource, empty module), `docker/ros-kilted/**`, `scripts/**`,
 
 ## Acceptance Criteria
 
-- [ ] `scripts/test-all.sh cpp` configures, builds and runs ctest green (placeholder tests in each area dir).
-- [ ] `uv run pytest` green; `python -c "import romi_proto.messages, romi_link.api, romi_link.telemetry, romi_planner.api"` works.
-- [ ] `scripts/ros-container.sh colcon test --packages-select romi_interfaces` builds the interfaces and a skeleton `romi_base`, `romi_wpilib_bridge`, `romi_web_gateway` in the container.
-- [ ] A scratch file added to each of `firmware/core/src/codec`, `.../motion`, `.../link`, `sim/`, `tests/cpp/<area>/`, `scripts/tests.d/` is picked up with no edit to any shared file (proves registration points); scratch files removed.
-- [ ] `hal.h`, `messages.h`, `engine.h`, `firmware.h`, `protocol.json` agree with spec 14 (a short checklist in the PR/ticket notes) and compile with `-std=c++11 -fno-exceptions -fno-rtti`.
-- [ ] Spec section 6 records the settled interface names; `docs/design/gateway-api.md` and `sim-control-protocol.md` exist.
-- [ ] Old I2C package parked under `legacy/` and excluded from colcon.
+- [x] `scripts/test-all.sh cpp` configures, builds and runs ctest green (placeholder tests in each area dir).
+- [x] `uv run pytest` green; `python -c "import romi_proto.messages, romi_link.api, romi_link.telemetry, romi_planner.api"` works.
+- [x] `scripts/ros-container.sh colcon test --packages-select romi_interfaces` builds the interfaces and a skeleton `romi_base`, `romi_wpilib_bridge`, `romi_web_gateway` in the container.
+- [x] A scratch file added to each of `firmware/core/src/codec`, `.../motion`, `.../link`, `sim/`, `tests/cpp/<area>/`, `scripts/tests.d/` is picked up with no edit to any shared file (proves registration points); scratch files removed.
+- [x] `hal.h`, `messages.h`, `engine.h`, `firmware.h`, `protocol.json` agree with spec 14 (a short checklist in the PR/ticket notes) and compile with `-std=c++11 -fno-exceptions -fno-rtti`.
+- [x] Spec section 6 records the settled interface names; `docs/design/gateway-api.md` and `sim-control-protocol.md` exist.
+- [x] Old I2C package parked under `legacy/` and excluded from colcon.
 
 ## Implementation Plan
 
@@ -139,3 +141,37 @@ descriptions of 002-017 (read them) before finishing.
 - **Existing tests to run**: none.
 - **New tests to write**: placeholder ctest/pytest per area; header compile check; import check.
 - **Verification command**: `scripts/test-all.sh cpp && uv run pytest && scripts/ros-container.sh colcon build`
+
+## Completion notes
+
+Spec 14 agreement checklist (hal.h, messages.h, engine.h, firmware.h,
+protocol.json, messages.py): frame = type:u8 seq:u8 payload[0..58] crc:u16 LE,
+CRC-16/CCITT-FALSE, COBS + 0x00 (constants in all three); command types
+0x01-0x05, 0x10-0x12, 0x20 and reports 0x80-0x83 with the field lists, widths
+and units of 14.3/14.4 (TLM_FAST payload 50 bytes, TLM_SLOW 21, SEG_DONE 7);
+status codes 0,2-8; flag bits 0-10; SEG_DONE reasons 0-5; all compile under
+`-std=c++11 -fno-exceptions -fno-rtti` (clang on host; g++ -pedantic in the
+Kilted container).
+
+Decisions the spec left open (recorded in the contract files):
+- Concrete classes: `MotionCore` (src/motion/motion_core.h, ticket 003) and
+  `LinkCore` (src/link/link_core.h, ticket 004); engine.h has only abstract
+  `MotionEngine`, `LinkLayer`, `LinkOutput`.
+- `MotionEngine::step(now_us, MotionInputs, MotionOutputs*)` takes plain inputs
+  (no Hal); the facade reads the Hal once per step. `MotionState` includes raw
+  gyro/accel, i2c_errors and track_width for the link layer.
+- `LinkOutput::send_report/send_text` return false when dropped.
+- Firmware facade holds sub-modules in `storage_[kStorageBytes]` (ticket 011 may
+  resize).
+- `usb_baud` 115200; SEG_DONE flag bits; IMU scale constants in hal.h.
+- ROS: WheelCommand in m/s, Move/GoTo result `reason` includes `done` and
+  `rejected`, extra `/romi/leds` and `/romi/set_pose`, `Release.srv`.
+- Planner API units carry suffixes (`_mm`, `_mm_s`, `_rad`, `_ms`); `submit` takes
+  only the request; `on_seg_done` and `on_rejected` added.
+- `LinkClient`: futures (`concurrent.futures.Future[Ack]`), I/O thread, entry
+  point `romi_link.client.create_link_client` (stub); planner entry point
+  `romi_planner.planner.create_planner` (stub).
+- Python tests use pytest importlib mode; tests dirs are on pythonpath.
+- test exe compiles every .cpp under tests/cpp/<area>/ (including support/).
+- The Kilted image is built FROM ros:kilted-ros-base; pure Python packages are
+  on PYTHONPATH in the container instead of pip -e.

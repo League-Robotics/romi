@@ -1,0 +1,602 @@
+{
+ "_comment": "Single machine-readable table of the Romi wire protocol (spec section 14). C++ (firmware/core/include/romi_fw/messages.h) and Python (python/romi_proto/src/romi_proto/messages.py) mirror it; ticket 002 adds a drift test. Changing the protocol means changing this file, messages.h, messages.py and the vectors together.",
+ "version": 1,
+ "constants": {
+  "crc": {
+   "name": "CRC-16/CCITT-FALSE",
+   "poly": "0x1021",
+   "init": "0xFFFF",
+   "reflect_in": false,
+   "reflect_out": false,
+   "xor_out": "0x0000",
+   "byte_order": "little-endian",
+   "covers": "type, seq, payload"
+  },
+  "framing": "COBS, then one 0x00 delimiter",
+  "byte_order": "little-endian, packed, no padding",
+  "max_payload": 58,
+  "max_frame": 62,
+  "max_encoded_frame": 64,
+  "seq_min": 1,
+  "seq_max": 255,
+  "uart_baud": 250000,
+  "usb_baud": 115200,
+  "text": {
+   "hello": "HELLO",
+   "device_prefix": "DEVICE:",
+   "device_format": "DEVICE:ROMI:robot:<name>:<uid as 8 hex digits>",
+   "terminator": "\\n",
+   "max_line": 63
+  },
+  "max_name": 16
+ },
+ "frames": [
+  {
+   "type": 1,
+   "name": "JOG",
+   "cpp": "Jog",
+   "py": "Jog",
+   "direction": "command",
+   "acked": false,
+   "fields": [
+    {
+     "name": "vl",
+     "type": "i16",
+     "units": "mm/s",
+     "doc": "end left wheel velocity"
+    },
+    {
+     "name": "vr",
+     "type": "i16",
+     "units": "mm/s",
+     "doc": "end right wheel velocity"
+    },
+    {
+     "name": "s",
+     "type": "u32",
+     "units": "0.1 mm",
+     "doc": "distance bound s = |dL|+|dR| (spec 5.1); ignored by JOG"
+    },
+    {
+     "name": "time",
+     "type": "u16",
+     "units": "ms",
+     "doc": "JOG: expiry; SEG: advisory duration"
+    },
+    {
+     "name": "flags",
+     "type": "u8",
+     "doc": "bit 0 (SEG only): set=replace, clear=chain"
+    }
+   ],
+   "doc": "Replace the queue, ramp to the velocities, expire after time.",
+   "payload_size": 11
+  },
+  {
+   "type": 2,
+   "name": "SEG",
+   "cpp": "Seg",
+   "py": "Seg",
+   "direction": "command",
+   "acked": true,
+   "fields": [
+    {
+     "name": "vl",
+     "type": "i16",
+     "units": "mm/s",
+     "doc": "end left wheel velocity"
+    },
+    {
+     "name": "vr",
+     "type": "i16",
+     "units": "mm/s",
+     "doc": "end right wheel velocity"
+    },
+    {
+     "name": "s",
+     "type": "u32",
+     "units": "0.1 mm",
+     "doc": "distance bound s = |dL|+|dR| (spec 5.1); ignored by JOG"
+    },
+    {
+     "name": "time",
+     "type": "u16",
+     "units": "ms",
+     "doc": "JOG: expiry; SEG: advisory duration"
+    },
+    {
+     "name": "flags",
+     "type": "u8",
+     "doc": "bit 0 (SEG only): set=replace, clear=chain"
+    }
+   ],
+   "doc": "Move segment; s is binding.",
+   "payload_size": 11
+  },
+  {
+   "type": 3,
+   "name": "STOP",
+   "cpp": null,
+   "py": "Stop",
+   "direction": "command",
+   "acked": true,
+   "fields": [],
+   "doc": "Ramp to zero at the limit, clear the queue.",
+   "payload_size": 0
+  },
+  {
+   "type": 4,
+   "name": "ESTOP",
+   "cpp": null,
+   "py": "Estop",
+   "direction": "command",
+   "acked": true,
+   "fields": [],
+   "doc": "Zero output now, clear the queue, latch.",
+   "payload_size": 0
+  },
+  {
+   "type": 5,
+   "name": "ESTOP_CLEAR",
+   "cpp": null,
+   "py": "EstopClear",
+   "direction": "command",
+   "acked": true,
+   "fields": [],
+   "doc": "Clear the estop latch.",
+   "payload_size": 0
+  },
+  {
+   "type": 16,
+   "name": "CONFIG",
+   "cpp": "Config",
+   "py": "Config",
+   "direction": "command",
+   "acked": true,
+   "fields": [
+    {
+     "name": "wheel_accel",
+     "type": "u16",
+     "units": "mm/s^2"
+    },
+    {
+     "name": "track_width",
+     "type": "u32",
+     "units": "um"
+    },
+    {
+     "name": "count_len",
+     "type": "u32",
+     "units": "nm per encoder count"
+    },
+    {
+     "name": "tlm_period",
+     "type": "u8",
+     "units": "ms"
+    },
+    {
+     "name": "timeout_margin",
+     "type": "u8",
+     "units": "percent of advisory time"
+    }
+   ],
+   "doc": "Sent at connect; motion is refused (NOT_CONFIGURED) until accepted.",
+   "payload_size": 12
+  },
+  {
+   "type": 17,
+   "name": "SET_IDENTITY",
+   "cpp": "SetIdentity",
+   "py": "SetIdentity",
+   "direction": "command",
+   "acked": true,
+   "fields": [
+    {
+     "name": "uid",
+     "type": "u32"
+    },
+    {
+     "name": "name",
+     "type": "bytes",
+     "max": 16,
+     "len_field": "name_len",
+     "len_type": "u8",
+     "doc": "on the wire: name_len:u8 then name_len bytes; Python holds `name` as str and derives name_len"
+    }
+   ],
+   "doc": "Provisioning: store name and uid in EEPROM.",
+   "payload_size": 5,
+   "payload_size_max": 21
+  },
+  {
+   "type": 18,
+   "name": "SET_POSE",
+   "cpp": "SetPose",
+   "py": "SetPose",
+   "direction": "command",
+   "acked": true,
+   "fields": [
+    {
+     "name": "x",
+     "type": "i32",
+     "units": "0.1 mm"
+    },
+    {
+     "name": "y",
+     "type": "i32",
+     "units": "0.1 mm"
+    },
+    {
+     "name": "yaw",
+     "type": "i32",
+     "units": "0.01 deg, CCW+, not wrapped"
+    }
+   ],
+   "doc": "Overwrite the pose estimate.",
+   "payload_size": 12
+  },
+  {
+   "type": 32,
+   "name": "SET_LEDS",
+   "cpp": "SetLeds",
+   "py": "SetLeds",
+   "direction": "command",
+   "acked": true,
+   "fields": [
+    {
+     "name": "mask",
+     "type": "u8",
+     "doc": "bits to change (0 yellow, 1 red, 2 green)"
+    },
+    {
+     "name": "values",
+     "type": "u8",
+     "doc": "new state of the masked bits"
+    }
+   ],
+   "doc": "Set LEDs.",
+   "payload_size": 2
+  },
+  {
+   "type": 128,
+   "name": "ACK",
+   "cpp": "Ack",
+   "py": "Ack",
+   "direction": "report",
+   "acked": false,
+   "fields": [
+    {
+     "name": "status",
+     "type": "u8",
+     "doc": "Status code"
+    }
+   ],
+   "doc": "seq echoes the command; sent for every command except JOG.",
+   "payload_size": 1
+  },
+  {
+   "type": 129,
+   "name": "TLM_FAST",
+   "cpp": "TlmFast",
+   "py": "TlmFast",
+   "direction": "report",
+   "acked": false,
+   "fields": [
+    {
+     "name": "t",
+     "type": "u32",
+     "units": "ms since boot"
+    },
+    {
+     "name": "ack_seq",
+     "type": "u8",
+     "doc": "last processed command seq"
+    },
+    {
+     "name": "ack_status",
+     "type": "u8",
+     "doc": "status of that command"
+    },
+    {
+     "name": "seg_id",
+     "type": "u8",
+     "doc": "segment in progress, 0 none"
+    },
+    {
+     "name": "queue",
+     "type": "u8",
+     "doc": "queued segments incl. current"
+    },
+    {
+     "name": "flags",
+     "type": "u16",
+     "doc": "FLAGS bits"
+    },
+    {
+     "name": "enc_l",
+     "type": "i32",
+     "units": "counts"
+    },
+    {
+     "name": "enc_r",
+     "type": "i32",
+     "units": "counts"
+    },
+    {
+     "name": "vel_l",
+     "type": "i16",
+     "units": "mm/s"
+    },
+    {
+     "name": "vel_r",
+     "type": "i16",
+     "units": "mm/s"
+    },
+    {
+     "name": "ref_l",
+     "type": "i16",
+     "units": "mm/s"
+    },
+    {
+     "name": "ref_r",
+     "type": "i16",
+     "units": "mm/s"
+    },
+    {
+     "name": "yaw",
+     "type": "i32",
+     "units": "0.01 deg"
+    },
+    {
+     "name": "x",
+     "type": "i32",
+     "units": "0.1 mm"
+    },
+    {
+     "name": "y",
+     "type": "i32",
+     "units": "0.1 mm"
+    },
+    {
+     "name": "gyro",
+     "type": "i16",
+     "count": 3,
+     "units": "raw counts"
+    },
+    {
+     "name": "accel",
+     "type": "i16",
+     "count": 3,
+     "units": "raw counts"
+    }
+   ],
+   "doc": "50 Hz by default (CONFIG tlm_period).",
+   "payload_size": 50
+  },
+  {
+   "type": 130,
+   "name": "TLM_SLOW",
+   "cpp": "TlmSlow",
+   "py": "TlmSlow",
+   "direction": "report",
+   "acked": false,
+   "fields": [
+    {
+     "name": "battery_mv",
+     "type": "u16",
+     "units": "mV"
+    },
+    {
+     "name": "buttons",
+     "type": "u8",
+     "doc": "bit 0 A, 1 B, 2 C"
+    },
+    {
+     "name": "crc_errors",
+     "type": "u16"
+    },
+    {
+     "name": "rx_overruns",
+     "type": "u16"
+    },
+    {
+     "name": "i2c_errors",
+     "type": "u16"
+    },
+    {
+     "name": "loop_overruns",
+     "type": "u16"
+    },
+    {
+     "name": "impact_count",
+     "type": "u8"
+    },
+    {
+     "name": "impact_peak",
+     "type": "i16",
+     "units": "raw accel counts"
+    },
+    {
+     "name": "skid_count",
+     "type": "u8"
+    },
+    {
+     "name": "skid_peak",
+     "type": "i16",
+     "units": "raw gyro counts"
+    },
+    {
+     "name": "uptime_s",
+     "type": "u32",
+     "units": "s"
+    }
+   ],
+   "doc": "About 1 Hz.",
+   "payload_size": 21
+  },
+  {
+   "type": 131,
+   "name": "SEG_DONE",
+   "cpp": "SegDone",
+   "py": "SegDone",
+   "direction": "report",
+   "acked": false,
+   "fields": [
+    {
+     "name": "seg_id",
+     "type": "u8"
+    },
+    {
+     "name": "reason",
+     "type": "u8",
+     "doc": "SEG_REASONS"
+    },
+    {
+     "name": "flags",
+     "type": "u8",
+     "doc": "SEG_DONE_FLAGS"
+    },
+    {
+     "name": "time_diff",
+     "type": "i16",
+     "units": "ms",
+     "doc": "actual minus advisory duration"
+    },
+    {
+     "name": "overshoot",
+     "type": "u16",
+     "units": "0.1 mm"
+    }
+   ],
+   "doc": "Sent once, not acknowledged.",
+   "payload_size": 7
+  }
+ ],
+ "status_codes": [
+  {
+   "name": "OK",
+   "value": 0
+  },
+  {
+   "name": "QUEUE_FULL",
+   "value": 2
+  },
+  {
+   "name": "REST_TO_REST",
+   "value": 3
+  },
+  {
+   "name": "REVERSAL",
+   "value": 4
+  },
+  {
+   "name": "ESTOPPED",
+   "value": 5
+  },
+  {
+   "name": "NOT_CONFIGURED",
+   "value": 6
+  },
+  {
+   "name": "UNKNOWN_TYPE",
+   "value": 7
+  },
+  {
+   "name": "BAD_ARGUMENT",
+   "value": 8
+  }
+ ],
+ "flag_bits": [
+  {
+   "name": "ESTOP_LATCHED",
+   "bit": 0
+  },
+  {
+   "name": "MOVING",
+   "bit": 1
+  },
+  {
+   "name": "ACCEL_LIMITED",
+   "bit": 2
+  },
+  {
+   "name": "SATURATED",
+   "bit": 3
+  },
+  {
+   "name": "IMPACT",
+   "bit": 4
+  },
+  {
+   "name": "SKID",
+   "bit": 5
+  },
+  {
+   "name": "GYRO_CALIBRATING",
+   "bit": 6
+  },
+  {
+   "name": "CONFIGURED",
+   "bit": 7
+  },
+  {
+   "name": "JOG_ACTIVE",
+   "bit": 8
+  },
+  {
+   "name": "IMU_FAULT",
+   "bit": 9
+  },
+  {
+   "name": "LOW_BATTERY",
+   "bit": 10
+  }
+ ],
+ "seg_reasons": [
+  {
+   "name": "DONE",
+   "value": 0
+  },
+  {
+   "name": "REPLACED",
+   "value": 1
+  },
+  {
+   "name": "TIMEOUT",
+   "value": 2
+  },
+  {
+   "name": "STOPPED",
+   "value": 3
+  },
+  {
+   "name": "ESTOP",
+   "value": 4
+  },
+  {
+   "name": "EXPIRED",
+   "value": 5
+  }
+ ],
+ "seg_done_flag_bits": [
+  {
+   "name": "ACCEL_LIMITED",
+   "bit": 0
+  },
+  {
+   "name": "OVERSHOOT",
+   "bit": 1
+  },
+  {
+   "name": "SATURATED",
+   "bit": 2
+  }
+ ],
+ "motion_flag_bits": [
+  {
+   "name": "REPLACE",
+   "bit": 0,
+   "applies_to": "SEG"
+  }
+ ]
+}
