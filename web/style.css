@@ -1,0 +1,16 @@
+:root { color-scheme: light dark; --bg:#fff; --fg:#111; --muted:#667; --accent:#0a6cff; --panel:#eef1f5; --bad:#c0392b; }
+@media (prefers-color-scheme: dark) { :root { --bg:#14161a; --fg:#eee; --muted:#9aa; --panel:#22262d; } }
+body { font-family: system-ui, sans-serif; background: var(--bg); color: var(--fg); margin: 0 auto; max-width: 720px; padding: 16px; }
+nav a { margin-right: 1em; color: var(--accent); }
+.camera { position: relative; background: #000; aspect-ratio: 4/3; border-radius: 8px; overflow: hidden; }
+.camera img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.camera .nocam { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; color: #fff; font-size: 1.4em; background: #222; }
+.camera.no-camera .nocam { display: flex; }
+.camera.no-camera img { visibility: hidden; }
+.status { color: var(--muted); margin: .5em 0; }
+.status.bad { color: var(--bad); }
+.pad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; max-width: 360px; margin: 1em auto; }
+.pad button { font-size: 2em; padding: 18px 0; border-radius: 10px; border: 1px solid #889; background: var(--panel); color: var(--fg); touch-action: none; user-select: none; }
+.pad button:active, .pad button.held { background: var(--accent); color: #fff; }
+.pad .stop { background: var(--bad); color: #fff; }
+.row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin: .5em 0; }

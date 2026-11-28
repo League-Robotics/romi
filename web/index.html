@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Romi</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<h1>Romi</h1>
+<nav><a href="/">Home</a><a href="/drive.html">Drive</a></nav>
+<div id="camera" class="camera">
+  <img id="cam" alt="robot camera">
+  <div class="nocam">no camera</div>
+</div>
+<p id="camstatus" class="status">camera: loading</p>
+<button id="retry">Retry camera</button>
+<script type="module">
+import { watchCamera } from '/js/camera.js';
+const box = document.getElementById('camera');
+const status = document.getElementById('camstatus');
+const w = watchCamera(document.getElementById('cam'), (s) => {
+  box.classList.toggle('no-camera', s === 'no-camera');
+  status.textContent = 'camera: ' + (s === 'no-camera' ? 'no camera' : s);
+  status.classList.toggle('bad', s === 'no-camera');
+});
+document.getElementById('retry').onclick = () => w.retry();
+</script>
+</body>
+</html>
