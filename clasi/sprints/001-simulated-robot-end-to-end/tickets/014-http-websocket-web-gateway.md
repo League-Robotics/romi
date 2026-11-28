@@ -1,7 +1,7 @@
 ---
 id: '014'
 title: HTTP/WebSocket web gateway
-status: in-progress
+status: done
 use-cases:
 - SUC-005
 - SUC-007
