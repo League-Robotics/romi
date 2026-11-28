@@ -1,0 +1,9 @@
+{
+  "board": "pololu-a-star:avr:a-star32U4",
+  "flash_total_bytes": 32768,
+  "bootloader_bytes": 4096,
+  "flash_budget_bytes": 28672,
+  "ram_total_bytes": 2560,
+  "ram_budget_bytes": 2000,
+  "notes": "flash_budget = flash_total - bootloader (Caterina on the A-Star/Romi 32U4). Flash used = .text + .data; static RAM = .data + .bss + .noinit. The ~560 B left of ram_total is stack and the USB/Wire/Serial1 buffers' headroom."
+}
