@@ -1,10 +1,14 @@
 ---
-id: "014"
-title: "HTTP/WebSocket web gateway"
-status: open
-use-cases: [SUC-005, SUC-007]
-depends-on: ["001", "008"]
-github-issue: ""
+id: '014'
+title: HTTP/WebSocket web gateway
+status: in-progress
+use-cases:
+- SUC-005
+- SUC-007
+depends-on:
+- '001'
+- 008
+github-issue: ''
 issue: web-gateway-and-pages.md
 completes_issue: true
 ---
