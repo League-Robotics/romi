@@ -1,7 +1,7 @@
 ---
 id: "009"
 title: "Vendor upstream WPILib Romi reference"
-status: in-progress
+status: done
 use-cases: [SUC-006]
 depends-on: ["001"]
 github-issue: ""
@@ -25,10 +25,10 @@ No other ticket may write there.
 
 ## Acceptance Criteria
 
-- [ ] Tree contents match upstream commit `8948c99` (verify by `git clone` + `git checkout 8948c99` and a recursive diff excluding `.git`); no `.git` dir inside.
-- [ ] `UPSTREAM.md` records URL, full commit hash, version, retrieval date, ISC licence per `package.json`, the absence of a LICENSE file, and the result of checking the bundled `ServoT3` library's terms (state clearly if unresolved).
-- [ ] `UPSTREAM.md` also lists, as a quick index for ticket 013, where in the tree the HALSim channel mapping, LSM6 IMU driver, pin-config firmware pattern and low-voltage cutoff live.
-- [ ] Large generated/binary files excluded if any (note in UPSTREAM.md); repo size increase reported.
+- [x] Tree contents match upstream commit `8948c99` (verify by `git clone` + `git checkout 8948c99` and a recursive diff excluding `.git`); no `.git` dir inside.
+- [x] `UPSTREAM.md` records URL, full commit hash, version, retrieval date, ISC licence per `package.json`, the absence of a LICENSE file, and the result of checking the bundled `ServoT3` library's terms (state clearly if unresolved).
+- [x] `UPSTREAM.md` also lists, as a quick index for ticket 013, where in the tree the HALSim channel mapping, LSM6 IMU driver, pin-config firmware pattern and low-voltage cutoff live.
+- [x] Large generated/binary files excluded if any (note in UPSTREAM.md); repo size increase reported.
 
 ## Testing
 
