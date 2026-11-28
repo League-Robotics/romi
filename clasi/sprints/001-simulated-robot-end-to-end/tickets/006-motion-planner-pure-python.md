@@ -1,10 +1,12 @@
 ---
-id: "006"
-title: "Motion planner (pure Python)"
-status: done
-use-cases: [SUC-003]
-depends-on: ["001"]
-github-issue: ""
+id: '006'
+title: Motion planner (pure Python)
+status: in-progress
+use-cases:
+- SUC-003
+depends-on:
+- '001'
+github-issue: ''
 issue: romi-base-planner.md
 completes_issue: false
 ---

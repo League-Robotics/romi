@@ -1,10 +1,24 @@
 ---
-id: "017"
-title: "One-command compose bring-up, end-to-end tests and run document"
-status: open
-use-cases: [SUC-001, SUC-002, SUC-003, SUC-004, SUC-005, SUC-006, SUC-007, SUC-008, SUC-010]
-depends-on: ["013", "014", "015", "016", "018"]
-github-issue: ""
+id: '017'
+title: One-command compose bring-up, end-to-end tests and run document
+status: in-progress
+use-cases:
+- SUC-001
+- SUC-002
+- SUC-003
+- SUC-004
+- SUC-005
+- SUC-006
+- SUC-007
+- SUC-008
+- SUC-010
+depends-on:
+- '013'
+- '014'
+- '015'
+- '016'
+- 018
+github-issue: ''
 issue: sim-bring-up-and-end-to-end-tests.md
 completes_issue: true
 ---
