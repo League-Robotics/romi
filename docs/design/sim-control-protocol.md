@@ -17,6 +17,7 @@ described here.)
 romi_sim [--usb-pty PATH] [--uart-pty PATH] [--control-port N]
          [--control-host ADDR] [--eeprom FILE] [--seed N]
          [--no-usb] [--no-uart] [--truth-rate HZ] [--no-ready-line]
+         [--program firmware|bench]
 ```
 
 | Option | Default | Meaning |
@@ -29,6 +30,7 @@ romi_sim [--usb-pty PATH] [--uart-pty PATH] [--control-port N]
 | `--seed N` | 1 | Seed for noise and fault randomness (runs are repeatable). |
 | `--no-usb`, `--no-uart` | | Do not create that port (the robot then answers on the other only). |
 | `--truth-rate HZ` | 50 | Default rate of the truth feed once subscribed. |
+| `--program NAME` | `firmware` | (ticket 005 clarification) `firmware` runs the firmware core; `bench` runs a Hal probe for tests: it echoes each byte back on the port it came from and drives the motors from the `motors` command. |
 
 Behaviour:
 
@@ -94,6 +96,23 @@ The simulator answers each request with exactly one reply line:
 | `faults_clear` | | Switch every fault off. |
 
 Unknown `port`, `wheel` or parameter values reply `ok: false`.
+
+Clarifications (ticket 005):
+
+- `state` returns the truth fields plus `battery_mv`, `buttons`, `leds`,
+  `duty_l`, `duty_r` (the last motor command), `steps` (firmware iterations
+  since start/reset), `imu_fail` and `loop_delay_ms`. With `--program bench` it
+  also has a `bench` object: what the Hal returned on the last iteration
+  (`enc_l`, `enc_r`, `imu_ok`, `gyro`, `accel`, `battery_mv`, `buttons`).
+- `{"cmd": "motors", "left": N, "right": N}` (duty, bench program only; an error
+  otherwise) sets the motor duty the bench program applies.
+- `loop_hang` stops calling the firmware, but time and the plant keep running
+  (the motors keep their last duty) and the truth feed continues.
+- `reset` also clears `steps` and the clock (`t` restarts at 0); active faults
+  stay until `faults_clear`.
+- `link_close` also discards bytes queued in both directions; `faults_clear`
+  re-opens a closed link (with a `link` event).
+- A request that is not valid JSON gets `{"ok": false, "error": "bad JSON: ..."}`.
 
 ### Simulator to client: events
 
