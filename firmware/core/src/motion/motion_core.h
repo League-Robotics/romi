@@ -56,6 +56,9 @@ struct MotionData {
   motion::SegProfile seg_;  // segment in progress
   int32_t tau_, lim_tau_;   // us
   bool timed_out_, seg_sat_;
+  bool no_hold_;            // after a timeout: ramp to rest without a position hold
+  bool settling_;           // reference finished, waiting for the measurement
+  int32_t to_tau_;          // timeout backstop, us from segment start
   uint8_t seg_id_;
   uint16_t seg_adv_ms_;
 
@@ -87,6 +90,7 @@ class MotionCore : public MotionEngine, private MotionData {
 
  private:
   void cycle(uint32_t dt_us, const MotionInputs& in);
+  bool landed() const;
   void advance_ref(int32_t dt, int32_t* rd);
   void seg_move(int32_t t, int32_t* rd);
   void ramp_move(int32_t t, int32_t* rd);

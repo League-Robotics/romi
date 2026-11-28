@@ -191,16 +191,16 @@ def test_link_switches_from_usb_to_uart_mid_session(rig):
 
 # -- plant faults --------------------------------------------------------------------------
 
-def test_stalled_wheels_are_reported_saturated_and_the_robot_does_not_move(rig):
-    """What a stall looks like today: the firmware runs its profile on its own
-    clock, so the segments still end with reason DONE, but the motors report
-    SATURATED (fast frame and SEG_DONE flags) and the odometry shows no motion.
-    See the xfail test below for the expectation in the ticket."""
+def test_stalled_wheels_end_with_timeout(rig):
+    """Spec 5.4 / UC-003: a blocked robot does not report DONE. The firmware
+    only completes a segment when the measured travel landed, so the request
+    ends with TIMEOUT at the backstop, the motors report SATURATED, truth and
+    odometry show no motion, and the robot is not wedged afterwards."""
     sim = rig.sim
     t0 = sim.state()
     sim.inject_stall("both", True)
     rig.submit(MoveX(distance_mm=300, rotation_rad=0, cruise_mm_s=200, timeout_ms=20000))
-    rig.wait_finished(timeout=30)
+    assert rig.wait_finished(timeout=40)[0] is Reason.TIMEOUT
     assert abs(sim.state()["x"] - t0["x"]) * MM < 2      # truth: it did not move
     assert abs(rig.latest.x) < 20                        # odometry agrees (< 2 mm)
     assert any(d.flags & m.SegDoneFlag.SATURATED for d in rig.seg_done)
@@ -214,21 +214,6 @@ def test_stalled_wheels_are_reported_saturated_and_the_robot_does_not_move(rig):
     rig.wait_finished(n + 1)
     assert rig.finished[-1][0] is Reason.DONE
     assert (wait_truth_rest(sim)["x"] - t1["x"]) * MM == pytest.approx(150, abs=10)
-
-
-@pytest.mark.xfail(strict=True, reason=(
-    "FIRMWARE/DESIGN GAP: a stalled wheel never ends a request with TIMEOUT. "
-    "firmware/core motion_core.cpp finishes a SEG on its reference clock "
-    "(spec 5.2: 'does not set speed from measured distance'), so a blocked robot "
-    "gets SEG_DONE reason DONE (flags SATURATED) and the planner reports DONE "
-    "although truth and odometry show no motion. TIMEOUT is only produced when the "
-    "advisory time is shorter than the firmware's own profile (next test). Ticket "
-    "015 criterion: 'stalled wheel -> timeout completion reason'."))
-def test_stalled_wheels_end_with_timeout(rig):
-    sim = rig.sim
-    sim.inject_stall("both", True)
-    rig.submit(MoveX(distance_mm=300, rotation_rad=0, cruise_mm_s=200, timeout_ms=20000))
-    assert rig.wait_finished(timeout=30)[0] is Reason.TIMEOUT
 
 
 def test_a_segment_that_cannot_finish_in_its_time_ends_with_timeout(romi_sim):

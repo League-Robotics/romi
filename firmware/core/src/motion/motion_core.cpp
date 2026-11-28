@@ -172,6 +172,7 @@ void MotionCore::do_estop() {
 uint8_t MotionCore::do_jog(const Message& m) {
   if (estop_) return ST_ESTOPPED;
   if (!configured_) return ST_NOT_CONFIGURED;
+  no_hold_ = false;
   const Jog& j = m.body.jog;
   if (j.time == 0) return ST_BAD_ARGUMENT;
   end_current(REASON_REPLACED);
@@ -209,6 +210,7 @@ uint8_t MotionCore::do_seg(const Message& m) {
     if ((p0[w] > kNearZeroVq && v1[w] < 0) || (p0[w] < -kNearZeroVq && v1[w] > 0))
       return ST_REVERSAL;
 
+  no_hold_ = false;
   if (replace || jog_) {
     end_current(REASON_REPLACED);
     if (replace) q_.clear();
@@ -262,13 +264,20 @@ void MotionCore::start_next() {
       seg_adv_ms_ = q.time;
       tau_ = 0;
       timed_out_ = false;
+      settling_ = false;
       lim_tau_ = seg_.tau_end;
+      // Backstop (spec 5.4): advisory time * (100 + margin) %; with advisory
+      // time 0 the planned duration stands in for it. A segment whose
+      // reference has finished gets kSettleSlackUs more to land.
       if (q.time > 0) {
-        // advisory time * (100 + margin) %, in us.
-        const int32_t to = static_cast<int32_t>(q.time) *
-                           static_cast<int32_t>(100 + margin_) * 10L;
-        if (to < seg_.tau_end) { lim_tau_ = to; timed_out_ = true; }
+        to_tau_ = static_cast<int32_t>(q.time) *
+                  static_cast<int32_t>(100 + margin_) * 10L;
+      } else {
+        const uint32_t d = muldiv(static_cast<uint32_t>(seg_.tau_end),
+                                  100UL + margin_, 100UL);
+        to_tau_ = d > 0x3FFFFFFFUL ? 0x3FFFFFFFL : static_cast<int32_t>(d);
       }
+      if (to_tau_ < seg_.tau_end) { lim_tau_ = to_tau_; timed_out_ = true; }
       seg_sat_ = false;
       mode_ = M_SEG;
       return;
@@ -313,6 +322,14 @@ void MotionCore::finish_seg(uint8_t reason) {
   push_event(seg_id_, reason, fl,
              sat_i16(us_to_ms(tau_) - static_cast<int32_t>(seg_adv_ms_)), over);
   mode_ = M_IDLE;
+  if (reason == REASON_TIMEOUT) {
+    // A blocked robot must not go on with the rest of the path: drop the
+    // queue, forget the unreached travel (no lurch afterwards) and ramp to
+    // rest from the reference velocity.
+    q_.clear();
+    release_hold();
+    no_hold_ = true;
+  }
   start_next();
 }
 
@@ -344,11 +361,34 @@ void MotionCore::expire_jog() {
   start_ramp(0, 0);
 }
 
+// True when the measurement has caught up with the reference: within the
+// landing tolerance for a segment that ends at rest, within the stall bound for
+// a chained one (it carries on at speed and must not wait for exact landing).
+bool MotionCore::landed() const {
+  const int32_t tol = seg_.zero_end ? kLandTolNm : kStallBoundNm;
+  return abs32(e_[0]) <= tol && abs32(e_[1]) <= tol;
+}
+
 void MotionCore::advance_ref(int32_t dt, int32_t* rd) {
   int32_t rem = dt;
   for (int guard = 0; guard < 8 && rem > 0; ++guard) {
     if (mode_ == M_IDLE) return;
     if (mode_ == M_SEG) {
+      if (settling_) {
+        // Reference done (and held at its end state, no travel): wait for the
+        // measurement, or for the backstop.
+        if (landed()) {
+          finish_seg(REASON_DONE);
+          continue;
+        }
+        tau_ += rem;
+        if (tau_ >= to_tau_ + kSettleSlackUs) {
+          tau_ = to_tau_ + kSettleSlackUs;
+          finish_seg(REASON_TIMEOUT);
+          continue;
+        }
+        return;
+      }
       const int32_t to_end = lim_tau_ - tau_;
       if (rem < to_end) {
         seg_move(rem, rd);
@@ -359,7 +399,21 @@ void MotionCore::advance_ref(int32_t dt, int32_t* rd) {
         rem -= to_end;
       }
       tau_ = lim_tau_;
-      finish_seg(timed_out_ ? REASON_TIMEOUT : REASON_DONE);
+      if (timed_out_) {
+        finish_seg(REASON_TIMEOUT);
+        continue;
+      }
+      // Reference finished: snap to the end velocity actually reached (5.5(1)).
+      for (int w = 0; w < 2; ++w)
+        ref_[w] = seg_.limited && !seg_.zero_end
+                      ? profile_velocity(seg_, w, seg_.tau_end)
+                      : seg_.v1[w];
+      if (landed()) {
+        finish_seg(REASON_DONE);
+      } else {
+        settling_ = true;
+        // Backstop may already have passed (it only equals tau_end here).
+      }
       continue;
     }
     // M_RAMP: a jog (held until it expires) or a plain ramp to zero.
@@ -444,11 +498,11 @@ void MotionCore::cycle(uint32_t dt_us, const MotionInputs& in) {
     release_hold();
   } else {
     for (int w = 0; w < 2; ++w)
-      e_[w] = clamp32(e_[w] + rd[w] - dm[w], -kPosErrMaxNm, kPosErrMaxNm);
+      e_[w] = no_hold_ ? 0 : clamp32(e_[w] + rd[w] - dm[w], -kPosErrMaxNm, kPosErrMaxNm);
     // Close yaw on the fused heading: shift the wheel position targets
     // differentially so the gyro-measured heading follows the reference.
     if (fusion_.gyro_in_use()) {
-      yaw_err_ = clamp32(yaw_err_ + (rd[1] - rd[0]) -
+      yaw_err_ = no_hold_ ? 0 : clamp32(yaw_err_ + (rd[1] - rd[0]) -
                              mulshr(fdth, static_cast<int32_t>(arc_k_), 16),
                          -kYawErrMaxNm, kYawErrMaxNm);
       const int32_t dyc =

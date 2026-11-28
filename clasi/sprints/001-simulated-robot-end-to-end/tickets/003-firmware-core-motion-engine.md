@@ -1,7 +1,7 @@
 ---
 id: '003'
 title: Firmware core motion engine
-status: in-progress
+status: done
 use-cases:
 - SUC-001
 - SUC-003
@@ -71,3 +71,37 @@ Fixed-point/integer math where cheap, float where the 32U4 budget allows
   advisory time 0 means no timeout.
 - The ramp inserted by rule 5.5(5) and the ramps of STOP/jog expiry emit no
   SEG_DONE of their own.
+
+## Reopened: blocked-segment timeout
+
+Defect: the engine finished a SEG on its own reference clock, so a blocked
+robot reported DONE (spec 5.4 / UC-003 want TIMEOUT). Fixed in
+`motion_core.cpp` (integer only, no float, no 64-bit):
+
+- DONE needs landing. When the reference finishes the engine "settles": the
+  reference holds its end state and the closed loop keeps working until the
+  measured travel lands (DONE) or the backstop expires (TIMEOUT).
+  - Zero end velocity: both wheels within `kLandTolNm` = 3 mm (20 encoder
+    counts of 0.15 mm). 1 mm was tried first and failed on arcs in the
+    real-time sim: the loop's error includes the yaw loop's differential
+    shift (gyro vs encoder heading disagreement, ~1.2 mm per wheel per
+    degree), which never settles to zero. A stall misses by tens of mm.
+  - Chained (non-zero end velocity): the next segment starts at once when
+    the following error (reference minus measured travel) is within
+    `kStallBoundNm` = 30 mm (normal lag is a few mm); beyond it the segment
+    waits and ends TIMEOUT.
+- Backstop = advisory time x (100+margin)% from the segment start (unchanged);
+  once the reference has finished the loop gets `kSettleSlackUs` = 0.5 s more
+  (position loop time constant 1/8 s: 30 mm to 1 mm takes 0.43 s; the
+  margin alone was too tight for 5.5(2) braking). Advisory time 0 now uses
+  the planned duration x (100+margin)% in place of the advisory time, so no
+  segment is unbounded.
+- On TIMEOUT: queue cleared (no events for dropped segments, as with STOP),
+  position error forgotten, ramp to rest, and no position hold (`no_hold_`)
+  until the next JOG/SEG, so the robot does not lurch when the block clears.
+- Jogs unchanged; a stalled jog still expires (tested).
+- Known limit: wheel slip (encoders turn, robot does not move) lands DONE;
+  only IMU/Pi can notice that (tested and documented).
+- Tests: `tests/cpp/integration/test_blocked.cpp` (8 cases); the pi-logic
+  stall test now expects TIMEOUT (xfail removed, wrong-behaviour pin replaced).
+- AVR: flash 27696/28672 B, RAM 1272/2000 B; sizeof(MotionCore) 344 B on host.

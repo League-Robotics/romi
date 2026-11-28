@@ -49,6 +49,29 @@ static const int32_t kYawErrMaxNm = 1L << 29;   // cap on the stored arc error
 static const uint16_t kIdleReleaseCycles = 150;
 // Flags that would flicker in 20 ms telemetry are held for this many cycles.
 static const uint8_t kFlagHoldCycles = 10;
+// Segment completion (spec 5.4, ticket 003 reopened). DONE needs the measured
+// wheel travel to have landed on the commanded travel; the reference
+// finishing is not enough.
+// Landing tolerance per wheel: 3 mm (20 encoder counts of 0.15 mm). The error
+// the loop sees includes the yaw loop's deliberate differential shift, which
+// settles at a gyro-versus-encoder heading disagreement of up to ~1 degree
+// (about 1.2 mm per wheel on a 141 mm track) and keeps 1 mm from ever being
+// reached on an arc (measured with the real-time sim). A stalled wheel
+// misses by the whole travel, tens of mm, so 3 mm cannot hide a stall; the
+// final landing accuracy of 5.2 (0.5 mm) is unaffected, it is the loop's.
+static const int32_t kLandTolNm = 3000000L;
+// Chained segment (non-zero end velocity): carry on into the next segment
+// while the following error (reference - measured travel) is below this
+// (30 mm; normal tracking lag is a few mm); above it the wheel is stalled
+// and the segment is held until its backstop and then ends with TIMEOUT.
+static const int32_t kStallBoundNm = 30000000L;
+// Timeout backstop (spec 5.4) = advisory time * (100+margin)% from the segment
+// start; advisory time 0 (no advice) uses the planned duration instead, so no
+// segment is ever unbounded. Once the reference has finished, the closed loop
+// gets this much more to land (position loop time constant 1/8 s: from the
+// 30 mm stall bound to 1 mm takes ln(30)/8 = 0.43 s).
+static const int32_t kSettleSlackUs = 500000L;
+
 // Below this speed a wheel counts as stopped (3 mm/s), and a velocity below
 // 0.01 mm/s counts as zero.
 static const int32_t kStoppedVq = 3L * 4096;
