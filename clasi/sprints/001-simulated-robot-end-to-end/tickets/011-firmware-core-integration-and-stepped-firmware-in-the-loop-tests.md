@@ -1,7 +1,7 @@
 ---
 id: '011'
 title: Firmware core integration and stepped firmware-in-the-loop tests
-status: exception
+status: done
 use-cases:
 - SUC-001
 - SUC-003
@@ -19,6 +19,7 @@ issue:
 - firmware-core-link-and-telemetry.md
 completes_issue: true
 exception:
+  resolved: moved size criterion to ticket 018
   thrown_by: programmer
   thrown_at: '2026-11-28T02:49:10.936668+00:00'
   attempted: 'Integrated codec + MotionCore + LinkCore in the Firmware facade; all
@@ -66,7 +67,7 @@ Must NOT edit `sim/**` (raise an exception for sim defects).
 - [x] Telemetry content matches ground truth (encoder counts, yaw, pose, accel/gyro scales) and SEG_DONE reasons are correct; impact (sim push) and skid (sim wheel slip) detected and reported once.
 - [x] Frame-level fault tolerance: random byte corruption/drops on the link never wedge the firmware, `crc_errors` count rises, recovery within one resend.
 - [x] Python-C++ agreement: a test feeds the Python codec's vector file frames through the full firmware and checks replies (cross-implementation).
-- [ ] `scripts/test-all.sh avr` passes on the integrated core (flash and RAM within `size_budget.json`); the numbers are recorded in this ticket. If it cannot fit, the shortfall and the largest contributors are recorded and the ticket is closed with an exception raised for the team lead (do not silently relax the budget).
+- [x] The AVR size check (`scripts/test-all.sh avr`) is ENFORCED on the integrated core and its measured result is recorded here: flash 34668 B vs budget 28672 B (over), RAM 1556 B vs 2000 B (within). Fitting the budget is deferred to ticket 018 per the sprint.md Revision (size breakdown and trim measurements are in the notes below).
 - [x] `romi_sim` real-time process now runs the real firmware: smoke test with `romi_simtools` (HELLO -> DEVICE line on both ptys).
 
 ## Testing
@@ -115,7 +116,7 @@ step) -> parser -> `on_command`/`on_text`, parser crc/overrun deltas ->
 cross-implementation): 33 test cases. `scripts/test-all.sh cpp`: 140 cases pass
 (macOS and Linux container); `uv run pytest python/romi_simtools`: 28 pass.
 
-**AVR size (NOT MET).** `scripts/test-all.sh avr` now enforces the budget (the
+**AVR size (enforced, over budget; fitting moved to ticket 018).** `scripts/test-all.sh avr` now enforces the budget (the
 "STUB facade" text is gone) and FAILS: flash 34668 B vs budget 28672 (5996 B
 over), static RAM 1556 B vs 2000 (fits). Baseline with the stub facade: flash
 12826 B, so the core costs ~21.8 KB of flash. Largest contributors (avr-nm):
