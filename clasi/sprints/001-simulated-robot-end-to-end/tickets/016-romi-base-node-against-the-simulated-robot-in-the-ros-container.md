@@ -1,10 +1,15 @@
 ---
-id: "016"
-title: "romi_base node against the simulated robot in the ROS container"
-status: open
-use-cases: [SUC-003, SUC-004, SUC-008]
-depends-on: ["011", "012"]
-github-issue: ""
+id: '016'
+title: romi_base node against the simulated robot in the ROS container
+status: in-progress
+use-cases:
+- SUC-003
+- SUC-004
+- SUC-008
+depends-on:
+- '011'
+- '012'
+github-issue: ''
 issue: romi-base-ros-node.md
 completes_issue: true
 ---

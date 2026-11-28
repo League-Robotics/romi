@@ -1,11 +1,20 @@
 ---
-id: "015"
-title: "Link client and planner against real-time simulated robot with fault injection"
-status: open
-use-cases: [SUC-002, SUC-003, SUC-008, SUC-009]
-depends-on: ["006", "007", "011"]
-github-issue: ""
-issue: [romi-base-link-client.md, romi-base-planner.md]
+id: '015'
+title: Link client and planner against real-time simulated robot with fault injection
+status: in-progress
+use-cases:
+- SUC-002
+- SUC-003
+- SUC-008
+- SUC-009
+depends-on:
+- '006'
+- '007'
+- '011'
+github-issue: ''
+issue:
+- romi-base-link-client.md
+- romi-base-planner.md
 completes_issue: true
 ---
 <!-- CLASI: Before changing code or making plans, review the SE process in CLAUDE.md -->

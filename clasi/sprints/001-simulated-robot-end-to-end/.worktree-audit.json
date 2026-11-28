@@ -83,10 +83,10 @@
     },
     {
       "ticket_id": "014",
-      "state": "cleaned_up",
+      "state": "in_progress",
       "path": "/Users/eric/proj/robot-projects/worktree-001-014",
       "branch": "ticket/001-014-http-websocket-web-gateway",
-      "created_at": "2026-11-28T02:24:44.439183+00:00",
+      "created_at": "2026-11-28T02:45:00.424110+00:00",
       "merged_at": "2026-11-28T02:44:17.362602+00:00"
     },
     {
@@ -99,10 +99,11 @@
     },
     {
       "ticket_id": "011",
-      "state": "in_progress",
+      "state": "cleaned_up",
       "path": "/Users/eric/proj/robot-projects/worktree-001-011",
       "branch": "ticket/001-011-firmware-core-integration-and-stepped-fi",
-      "created_at": "2026-11-28T02:36:26.001772+00:00"
+      "created_at": "2026-11-28T02:36:26.001772+00:00",
+      "merged_at": "2026-11-28T02:50:49.863009+00:00"
     }
   ]
 }

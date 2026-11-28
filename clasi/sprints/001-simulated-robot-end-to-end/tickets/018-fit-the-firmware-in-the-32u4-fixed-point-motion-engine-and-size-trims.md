@@ -1,11 +1,14 @@
 ---
-id: "018"
-title: "Fit the firmware in the 32U4: fixed-point motion engine and size trims"
-status: open
-use-cases: [SUC-010, SUC-001]
-depends-on: ["011"]
-github-issue: ""
-issue: ""
+id: 018
+title: 'Fit the firmware in the 32U4: fixed-point motion engine and size trims'
+status: in-progress
+use-cases:
+- SUC-010
+- SUC-001
+depends-on:
+- '011'
+github-issue: ''
+issue: ''
 completes_issue: false
 ---
 <!-- CLASI: Before changing code or making plans, review the SE process in CLAUDE.md -->
