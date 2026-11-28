@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Romi drive</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<h1>Drive</h1>
+<nav><a href="/">Home</a><a href="/drive.html">Drive</a></nav>
+<div id="camera" class="camera">
+  <img id="cam" alt="robot camera">
+  <div class="nocam">no camera</div>
+</div>
+<p id="conn" class="status bad">disconnected</p>
+<div class="row">
+  <button id="connect">Connect</button>
+  <label><input type="radio" name="mode" value="direct" checked> drive directly</label>
+  <label><input type="radio" name="mode" value="wpilib"> pass to WPILib program</label>
+</div>
+<div class="pad" id="pad">
+  <span></span><button data-vx="1" data-om="0">&uarr;</button><span></span>
+  <button data-vx="0" data-om="1">&larr;</button>
+  <button class="stop" id="stop">STOP</button>
+  <button data-vx="0" data-om="-1">&rarr;</button>
+  <span></span><button data-vx="-1" data-om="0">&darr;</button><span></span>
+</div>
+<p id="gp" class="status">gamepad: none</p>
+<script type="module">
+import { Connection, wsUrl } from '/js/connection.js';
+import { DriveStream } from '/js/drive_stream.js';
+import { GamepadController, MAX_VX, MAX_OMEGA } from '/js/gamepad.js';
+import { watchCamera } from '/js/camera.js';
+
+const box = document.getElementById('camera');
+watchCamera(document.getElementById('cam'), (s) => box.classList.toggle('no-camera', s === 'no-camera'));
+
+const conn = new Connection(wsUrl());
+const stream = new DriveStream(conn);
+const gp = new GamepadController(stream);
+const connEl = document.getElementById('conn');
+const show = (t, bad) => { connEl.textContent = t; connEl.classList.toggle('bad', bad); };
+
+conn.on('open', () => show('connected', false));
+conn.on('close', () => { stream.abort(); show('disconnected (press Connect to reconnect)', true); });
+conn.on('error', (m) => show('error: ' + m.code + ' ' + m.message, true));
+document.getElementById('connect').onclick = () => conn.connect();
+
+for (const m of document.querySelectorAll('input[name=mode]'))
+  m.onchange = () => stream.setMode(m.value);
+
+for (const b of document.querySelectorAll('#pad button[data-vx]')) {
+  const down = (e) => { e.preventDefault(); b.classList.add('held'); stream.set(+b.dataset.vx * MAX_VX, +b.dataset.om * MAX_OMEGA); };
+  const up = () => { b.classList.remove('held'); stream.release(); };
+  b.addEventListener('pointerdown', down);
+  b.addEventListener('pointerup', up);
+  b.addEventListener('pointercancel', up);
+  b.addEventListener('pointerleave', up);
+}
+document.getElementById('stop').onclick = () => { stream.release(); conn.send({ type: 'stop' }); };
+
+addEventListener('gamepadconnected', () => { document.getElementById('gp').textContent = 'gamepad: connected'; gp.start(); });
+addEventListener('gamepaddisconnected', () => { document.getElementById('gp').textContent = 'gamepad: none'; gp.onDisconnect(); });
+gp.start();
+
+addEventListener('pagehide', () => { stream.release(); conn.close(); });
+addEventListener('beforeunload', () => { stream.release(); conn.close(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) stream.release(); });
+</script>
+</body>
+</html>
