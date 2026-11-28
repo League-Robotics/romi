@@ -11,6 +11,10 @@ import time
 
 import pytest
 
+# Isolate from other packages' ROS tests running concurrently under colcon
+# (bridge: 140-179; gateway uses 100-139, romi_base 90-99).
+os.environ["ROS_DOMAIN_ID"] = str(140 + os.getpid() % 40)
+
 pytest.importorskip("rclpy")
 
 import rclpy  # noqa: E402
@@ -48,7 +52,7 @@ def world():
     fake = FakeRomiBase()
     from romi_wpilib_bridge.node import create_node
     bridge = create_node(["--ros-args", "-p", "port:=%d" % port, "-p", "host:=127.0.0.1",
-                          "-p", "heartbeat_s:=0.5"])
+                          "-p", "heartbeat_s:=10.0"])  # aiohttp drops the socket if a pong is >hb/2 late; 0.5 s flaked under load
     ex = MultiThreadedExecutor(num_threads=4)
     ex.add_node(fake)
     ex.add_node(bridge)
@@ -87,12 +91,13 @@ def test_connect_claim_enable_drive_and_release(world):
         collect(ws, got)
         assert await asyncio.get_running_loop().run_in_executor(
             None, lambda: wait_for(lambda: fake.of("wheel_cmd"), 5))
-        await asyncio.sleep(0.5)
-        # driver-station enabled and encoders flowing back
+        # driver-station enabled and encoders flowing back (poll: the encoder
+        # echo of a wheel_cmd takes a variable time under load)
+        def enc_moving():
+            return any(m["type"] == "Encoder" and m["device"] == "0" and m["data"][">count"] > 0 for m in got)
+        assert await asyncio.get_running_loop().run_in_executor(None, lambda: wait_for(enc_moving, 5))
         ds = [m for m in got if m["type"] == "DriverStation"]
         assert ds and ds[-1]["data"][">enabled"] is True
-        enc = [m for m in got if m["type"] == "Encoder" and m["device"] == "0"]
-        assert enc and enc[-1]["data"][">count"] > 0
         assert [m for m in got if m["type"] == "Gyro"] and [m for m in got if m["type"] == "Accel"]
 
     asyncio.run(program(port, fake, scenario))
