@@ -145,6 +145,20 @@ def round_vel(x: float) -> int:
     return int(math.copysign(math.floor(abs(x) + 0.5), x))
 
 
+def _advisory_ms(units: int, sigma: int) -> int:
+    """Advisory time ``T = 2s / sigma`` in whole milliseconds, rounded UP.
+
+    The 32U4 ends a segment with TIMEOUT when it runs longer than the advisory
+    time plus a margin (CONFIG ``timeout_margin``, 25 %). Rounding to nearest
+    can make a very short segment's advisory time 30-50 % too small (1.4 ms
+    sent as 1 ms), which the firmware then reports as TIMEOUT. Found by the
+    ticket 015 integration tests: ``go_to`` re-plans from the current velocity
+    and produced exactly such sub-millisecond ramps.
+    """
+    t_ms = math.ceil(2.0 * (units / 10.0) / sigma * 1000.0 - 1e-9)
+    return max(1, min(65535, t_ms))
+
+
 def round_segments(segs: List[RawSeg], v_start: Tuple[int, int],
                    carry_units: float) -> Tuple[List[Tuple[int, int, int, int]], float]:
     """Convert raw segments to ``(vl, vr, s_units, time_ms)`` wire integers.
@@ -167,8 +181,8 @@ def round_segments(segs: List[RawSeg], v_start: Tuple[int, int],
         if units <= 0 or sigma == 0:
             continue  # remainder stays in cum, so it lands in the carry
         done = c
-        t_ms = int(round(2.0 * (units / 10.0) / sigma * 1000.0))
-        out.append((end[0], end[1], units, max(1, min(65535, t_ms))))
+        t_ms = _advisory_ms(units, sigma)
+        out.append((end[0], end[1], units, t_ms))
         prev = end
     if out and (out[-1][0] or out[-1][1]):
         # A dropped final segment must not leave the robot moving: end the last
@@ -176,6 +190,5 @@ def round_segments(segs: List[RawSeg], v_start: Tuple[int, int],
         units = out[-1][2]
         before = (out[-2][0], out[-2][1]) if len(out) > 1 else (int(v_start[0]), int(v_start[1]))
         sigma = abs(before[0]) + abs(before[1])
-        t_ms = int(round(2.0 * (units / 10.0) / max(1, sigma) * 1000.0))
-        out[-1] = (0, 0, units, max(1, min(65535, t_ms)))
+        out[-1] = (0, 0, units, _advisory_ms(units, max(1, sigma)))
     return out, carry_units + cum - done
