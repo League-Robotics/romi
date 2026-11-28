@@ -1,7 +1,7 @@
 ---
 id: '012'
 title: romi_base ROS node, claim and telemetry republish
-status: in-progress
+status: done
 use-cases:
 - SUC-003
 - SUC-004
@@ -33,13 +33,13 @@ against an in-process fake link client (the simulated robot is used in ticket 01
 
 ## Acceptance Criteria
 
-- [ ] Node `romi_base` with params: link mode (`usb|uart|auto`), ports, limits, track width, `max_wheel_speed`, wheel/encoder constants, lease default.
-- [ ] `cmd_vel` -> jog with short expiry only while unclaimed; `drive` / `wheel_cmd` with valid claim token; `move` and `go_to` actions (chain/replace, completion reason, feedback); `stop`, `estop`, `estop_clear` services; `play` buzzer path kept (maps to the link client or marked unsupported with a log).
-- [ ] Claim: grant, renew (same token), refuse others (service error and command rejection), lapse after the lease with no renewal, re-claim after lapse, release; pure-unit tests of `claim.py` with a fake clock plus node tests.
-- [ ] Republish from `FastTelemetry`/`SlowTelemetry`: `odom` + TF, `imu` (scaled from raw counts using documented constants), `joint_states`, `encoders`, `battery`, `buttons`, `bump` (from impact/skid latches, once per event), `status`.
-- [ ] Limits enforced before sending: out-of-limit goals rejected with a clear result.
-- [ ] Conversion functions unit-tested without rclpy (`uv run pytest ros/romi_base/test/pure`); node tests run in the container with a `FakeLinkClient`.
-- [ ] Node README lists every topic/action/service as implemented against the spec 6 definitions; any discrepancy is reported as an exception, not patched in `romi_interfaces`.
+- [x] Node `romi_base` with params: link mode (`usb|uart|auto`), ports, limits, track width, `max_wheel_speed`, wheel/encoder constants, lease default.
+- [x] `cmd_vel` -> jog with short expiry only while unclaimed; `drive` / `wheel_cmd` with valid claim token; `move` and `go_to` actions (chain/replace, completion reason, feedback); `stop`, `estop`, `estop_clear` services; `play` buzzer path kept (maps to the link client or marked unsupported with a log).
+- [x] Claim: grant, renew (same token), refuse others (service error and command rejection), lapse after the lease with no renewal, re-claim after lapse, release; pure-unit tests of `claim.py` with a fake clock plus node tests.
+- [x] Republish from `FastTelemetry`/`SlowTelemetry`: `odom` + TF, `imu` (scaled from raw counts using documented constants), `joint_states`, `encoders`, `battery`, `buttons`, `bump` (from impact/skid latches, once per event), `status`.
+- [x] Limits enforced before sending: out-of-limit goals rejected with a clear result.
+- [x] Conversion functions unit-tested without rclpy (`uv run pytest ros/romi_base/test/pure`); node tests run in the container with a `FakeLinkClient`.
+- [x] Node README lists every topic/action/service as implemented against the spec 6 definitions; any discrepancy is reported as an exception, not patched in `romi_interfaces`.
 
 ## Testing
 
