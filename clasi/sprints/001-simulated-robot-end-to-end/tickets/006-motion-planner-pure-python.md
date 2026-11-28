@@ -1,7 +1,7 @@
 ---
 id: "006"
 title: "Motion planner (pure Python)"
-status: open
+status: in-progress
 use-cases: [SUC-003]
 depends-on: ["001"]
 github-issue: ""

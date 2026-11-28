@@ -1,7 +1,7 @@
 ---
 id: "007"
 title: "Link client and provisioning CLI (pure Python)"
-status: open
+status: in-progress
 use-cases: [SUC-002, SUC-008, SUC-009]
 depends-on: ["001"]
 github-issue: ""

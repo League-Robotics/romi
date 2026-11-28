@@ -1,7 +1,7 @@
 ---
 id: "010"
 title: "Arduino sketch HAL and containerized AVR size check"
-status: open
+status: in-progress
 use-cases: [SUC-010]
 depends-on: ["001"]
 github-issue: ""

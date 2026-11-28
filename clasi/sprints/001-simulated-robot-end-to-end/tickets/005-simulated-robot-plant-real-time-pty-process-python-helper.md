@@ -1,7 +1,7 @@
 ---
 id: "005"
 title: "Simulated robot (plant, real-time pty process, Python helper)"
-status: open
+status: in-progress
 use-cases: [SUC-001, SUC-008]
 depends-on: ["001"]
 github-issue: ""

@@ -1,7 +1,7 @@
 ---
 id: "002"
 title: "Frame codec (C++, Python, decoder tool)"
-status: open
+status: in-progress
 use-cases: [SUC-001, SUC-002]
 depends-on: ["001"]
 github-issue: ""

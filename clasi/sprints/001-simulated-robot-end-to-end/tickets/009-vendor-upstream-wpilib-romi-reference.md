@@ -1,7 +1,7 @@
 ---
 id: "009"
 title: "Vendor upstream WPILib Romi reference"
-status: open
+status: in-progress
 use-cases: [SUC-006]
 depends-on: ["001"]
 github-issue: ""

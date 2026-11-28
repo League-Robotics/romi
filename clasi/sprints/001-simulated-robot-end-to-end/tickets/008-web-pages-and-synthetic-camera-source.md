@@ -1,7 +1,7 @@
 ---
 id: "008"
 title: "Web pages and synthetic camera source"
-status: open
+status: in-progress
 use-cases: [SUC-007]
 depends-on: ["001"]
 github-issue: ""

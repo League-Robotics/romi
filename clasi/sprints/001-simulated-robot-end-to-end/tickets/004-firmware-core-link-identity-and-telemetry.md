@@ -1,7 +1,7 @@
 ---
 id: "004"
 title: "Firmware core link, identity and telemetry"
-status: open
+status: in-progress
 use-cases: [SUC-001, SUC-002, SUC-008, SUC-009]
 depends-on: ["001"]
 github-issue: ""
