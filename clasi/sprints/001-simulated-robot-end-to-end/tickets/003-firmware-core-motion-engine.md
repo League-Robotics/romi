@@ -1,10 +1,14 @@
 ---
-id: "003"
-title: "Firmware core motion engine"
-status: done
-use-cases: [SUC-001, SUC-003, SUC-008]
-depends-on: ["001"]
-github-issue: ""
+id: '003'
+title: Firmware core motion engine
+status: in-progress
+use-cases:
+- SUC-001
+- SUC-003
+- SUC-008
+depends-on:
+- '001'
+github-issue: ''
 issue: firmware-core-motion.md
 completes_issue: false
 ---
