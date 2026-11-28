@@ -7,6 +7,7 @@ romi_base:
     usb_baud: 115200
     uart_baud: 250000
     tlm_period_ms: 20
+    dead_link_ms: 1000         # no telemetry for this long = link lost (motion aborted, rediscover)
     timeout_margin_pct: 50
     track_width_m: 0.141
     wheel_diameter_m: 0.070

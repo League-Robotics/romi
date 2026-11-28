@@ -160,6 +160,7 @@ class RomiBaseNode(Node):
         d("usb_baud", 115200)
         d("uart_baud", 250000)
         d("tlm_period_ms", 20)
+        d("dead_link_ms", 1000)                    # no telemetry for this long = link lost
         d("timeout_margin_pct", 50)                # SEG timeout = advisory x (100+margin)/100
         d("track_width_m", 0.141)
         d("wheel_diameter_m", 0.070)
@@ -191,7 +192,16 @@ class RomiBaseNode(Node):
             track_width=int(round(self._track_m * 1e6)),
             count_len=convert.count_len_nm(self._wheel_d, self._cpr),
             tlm_period=int(p("tlm_period_ms").value),
-            timeout_margin=int(p("timeout_margin_pct").value))
+            timeout_margin=int(p("timeout_margin_pct").value),
+            dead_link_periods=self._dead_link_periods())
+
+    def _dead_link_periods(self) -> int:
+        """romi_link's default (10 telemetry periods = 200 ms) declares the link
+        lost, aborts motion and rediscovers on any scheduling hiccup of a loaded
+        machine (seen against the simulated robot); wait ``dead_link_ms`` instead."""
+        p = self.get_parameter
+        period = max(1, int(p("tlm_period_ms").value))
+        return max(1, math.ceil(int(p("dead_link_ms").value) / period))
 
     def _make_interfaces(self) -> None:
         self._cbg = ReentrantCallbackGroup()
@@ -295,9 +305,20 @@ class RomiBaseNode(Node):
     def _stamp(self):
         return self.get_clock().now().to_msg()
 
+    def _stamp_at(self, rx_time: float):
+        """Time of reception of a frame, not of its (timer-driven) processing: the
+        100 Hz drain bunches frames when the machine is loaded, and stamps taken
+        at processing time then make the IMU rate and the wheel speeds look
+        irregular to anyone integrating them. ``rx_time`` is the link's monotonic
+        clock; an implausible lag (clock mismatch) falls back to now."""
+        lag = self._mono() - rx_time
+        if not 0.0 <= lag <= 1.0:
+            lag = 0.0
+        return (self.get_clock().now() - Duration(seconds=lag)).to_msg()
+
     def _on_fast(self, t: FastTelemetry) -> None:
         self._last_fast = t
-        stamp = self._stamp()
+        stamp = self._stamp_at(t.rx_time)
         od = convert.odom_values(t, self._track_m)
         q = convert.quaternion_from_yaw(od.yaw)
 
@@ -352,7 +373,7 @@ class RomiBaseNode(Node):
             self._run_planner(t)
 
     def _on_slow(self, s: SlowTelemetry) -> None:
-        stamp = self._stamp()
+        stamp = self._stamp_at(s.rx_time)
         b = BatteryState()
         b.header.stamp = stamp
         b.voltage = convert.battery_volts(s)

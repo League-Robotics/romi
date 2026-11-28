@@ -70,7 +70,8 @@ No discrepancies with the spec 6 definitions were found. Notes on how fields are
 ## Parameters
 
 `link_mode` (usb|uart|auto), `usb_port`, `uart_port`, `usb_baud`, `uart_baud`, `tlm_period_ms`,
-`timeout_margin_pct`, `track_width_m`, `wheel_diameter_m`, `counts_per_rev`, `max_wheel_speed`,
+`dead_link_ms` (1000: telemetry silence that counts as a lost link; the link library's own
+default of 200 ms aborted motion on a loaded machine), `timeout_margin_pct`, `track_width_m`, `wheel_diameter_m`, `counts_per_rev`, `max_wheel_speed`,
 `max_v`, `max_omega`, `max_accel`, `max_alpha`, `queue_depth`, `default_cruise`,
 `default_goto_speed`, `default_arrive`, `claim_lease_default_s`, `claim_lease_max_s`,
 `cmd_vel_expiry_ms`, `max_jog_expiry_ms`, `odom_frame`, `base_frame`, `publish_tf`.

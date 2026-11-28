@@ -428,3 +428,23 @@ def test_default_params_match_firmware_facts(h):
     cfg = h.link.config
     assert cfg.timeout_margin == 50
     assert h.node._limits.queue_depth == 4
+
+
+def test_link_config_tolerates_a_telemetry_gap(h):
+    """dead_link_ms (default 1000) becomes the link client's dead_link_periods:
+    50 periods of 20 ms, not romi_link's 10 (200 ms), which aborted motion on a
+    loaded machine against the simulated robot."""
+    cfg = h.link.config
+    assert cfg.tlm_period == 20
+    assert cfg.dead_link_periods == 50
+
+
+def test_telemetry_is_stamped_when_received_not_when_processed(h):
+    """Messages carry the frame's reception time (rx_time on the link's monotonic
+    clock), so a frame that waited 0.3 s in the queue is stamped 0.3 s ago."""
+    imu = h.sub(Imu, "/romi/imu")
+    h.link.fast_kw = dict(rx_time=time.monotonic() - 0.3)
+    wait_for(lambda: imu)
+    age = (h.client.get_clock().now() -
+           rclpy.time.Time.from_msg(imu[0].header.stamp)).nanoseconds * 1e-9
+    assert 0.25 < age < 0.9, age
