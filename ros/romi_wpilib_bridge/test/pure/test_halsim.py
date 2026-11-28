@@ -1,6 +1,6 @@
 """Pure tests of the HALSim layer: no ROS, no RobotPy. The recorded file is the
 output of examples/wpilib_sample/robot.py under RobotPy 2026.2.2 (see
-docs/design/spec-addenda/wpilib-mapping.md)."""
+docs/design/specification.md section 3.8)."""
 import json
 import math
 import os

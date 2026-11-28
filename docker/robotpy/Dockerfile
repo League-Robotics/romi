@@ -2,7 +2,7 @@
 # extension, on Ubuntu 24.04 (arm64 on Apple Silicon = same architecture and
 # OS as the Pi). Proof of spec 3.8 "UNVERIFIED: RobotPy installs on arm64
 # Ubuntu 24.04"; the working versions are recorded in
-# docs/design/spec-addenda/wpilib-mapping.md.
+# docs/design/specification.md section 3.8.
 #
 # Build:  docker build -t romi-robotpy docker/robotpy
 FROM ubuntu:24.04

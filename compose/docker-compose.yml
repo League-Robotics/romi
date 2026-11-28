@@ -1,0 +1,107 @@
+# The simulated Romi, whole: simulated 32U4 + romi_base (one container), the
+# WPILib bridge, the web gateway and the synthetic camera, on one compose
+# network sharing one ROS 2 domain. Start with scripts/sim-up.sh (it builds the
+# ROS packages and romi_sim first, because every container mounts the repository
+# at /work and runs what was built there).
+#
+# Profiles: (default) the robot stack; `wpilib` adds the sample RobotPy program
+# (it DRIVES the robot, so it is opt-in); `test` adds the ROS test-client
+# container used by tests/e2e.
+#
+# Host ports are configurable (env, defaults in the 3xxxx range):
+#   ROMI_WEB_PORT 38080 (gateway: pages, /ws/drive, /api, /camera.mjpg)
+#   ROMI_SIM_PORT 37777 (simulator control and truth channel, for hand-injected faults)
+#   ROMI_BRIDGE_PORT 33300 (HALSim WebSocket of the bridge, for a WPILib program on the host)
+#   ROMI_CAMERA_PORT 38090 (synthetic camera, direct)
+# ROS_DOMAIN_ID (default 200) is shared by every container of the project.
+name: ${COMPOSE_PROJECT_NAME:-romi-sim}
+
+x-ros: &ros
+  image: ${ROMI_IMAGE:-romi-ros-kilted}
+  init: true
+  volumes:
+    - ..:/work
+  working_dir: /work
+  environment: &ros-env
+    HOME: /tmp/home
+    ROS_DOMAIN_ID: ${ROS_DOMAIN_ID:-200}
+    PYTHONPATH: /work/python/romi_proto/src:/work/python/romi_link/src:/work/python/romi_planner/src:/work/python/romi_simtools/src
+    ROMI_REPO: /work
+  networks: [romi]
+
+services:
+  robot:
+    <<: *ros
+    command: ["/work/compose/ros-entry.sh", "/work/compose/robot.sh"]
+    ports:
+      - "${ROMI_SIM_PORT:-37777}:7777"
+    volumes:
+      - ..:/work
+      - sim-data:/sim
+
+  bridge:
+    <<: *ros
+    # heartbeat_s 3: the bridge drops a program whose WebSocket pong is more than
+    # half this late; the 1 s default is tight on a loaded laptop running Docker.
+    command: ["/work/compose/ros-entry.sh", "ros2", "run", "romi_wpilib_bridge", "romi_wpilib_bridge",
+              "--ros-args", "-p", "host:=0.0.0.0", "-p", "heartbeat_s:=${ROMI_BRIDGE_HEARTBEAT_S:-3.0}"]
+    ports:
+      - "${ROMI_BRIDGE_PORT:-33300}:3300"
+    depends_on: [robot]
+
+  synthcam:
+    <<: *ros
+    working_dir: /work/tools
+    command: ["python3", "-m", "synthcam", "--host", "0.0.0.0", "--port", "8090",
+              "--source", "truth", "--truth", "robot:7777"]
+    ports:
+      - "${ROMI_CAMERA_PORT:-38090}:8090"
+    depends_on: [robot]
+
+  gateway:
+    <<: *ros
+    command: ["/work/compose/ros-entry.sh", "ros2", "run", "romi_web_gateway", "romi_web_gateway",
+              "--ros-args", "-p", "host:=0.0.0.0", "-p", "port:=8080",
+              "-p", "camera_url:=http://synthcam:8090/camera.mjpg"]
+    ports:
+      - "${ROMI_WEB_PORT:-38080}:8080"
+    depends_on: [robot, synthcam]
+
+  # --- opt-in ---------------------------------------------------------------
+
+  # The sample WPILib program (examples/wpilib_sample) in its own container. The
+  # HALSim client needs the bridge's IP ADDRESS, not its name (set by
+  # scripts/sim-up.sh --wpilib through ROMI_BRIDGE_IP).
+  robotpy:
+    profiles: [wpilib]
+    image: ${ROMI_ROBOTPY_IMAGE:-romi-robotpy}
+    init: true
+    volumes:
+      - ..:/work
+    working_dir: /work/examples/wpilib_sample
+    environment:
+      HALSIMWS_HOST: ${ROMI_BRIDGE_IP:-bridge}
+      HALSIMWS_PORT: "3300"
+      TELEOP_SPEED: ${TELEOP_SPEED:-0.3}
+    command: ["robotpy", "sim", "--nogui", "--ws-client"]
+    networks: [romi]
+    depends_on: [bridge]
+
+  # ROS 2 client for the tests (a second container on the ROS domain).
+  tester:
+    <<: *ros
+    profiles: [test]
+    image: ${ROMI_E2E_IMAGE:-romi-e2e}
+    command: ["sleep", "infinity"]
+    environment:
+      <<: *ros-env
+      ROMI_SIM_CONTROL: robot:7777
+      ROMI_GATEWAY_URL: http://gateway:8080
+      ROMI_CAMERA_URL: http://synthcam:8090
+      ROMI_BRIDGE_URL: ws://bridge:3300/wpilibws
+
+networks:
+  romi: {}
+
+volumes:
+  sim-data: {}

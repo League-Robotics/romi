@@ -2,7 +2,7 @@
 
 RobotPy (WPILib Python) 2026.2.2 with the HALSim WebSocket extension on Ubuntu
 24.04 (arm64 on Apple Silicon and the Pi). Versions and findings:
-`docs/design/spec-addenda/wpilib-mapping.md`.
+`docs/design/specification.md section 3.8`.
 
     docker build -t romi-robotpy docker/robotpy
     docker run --rm -v "$PWD":/work -w /work/examples/wpilib_sample \

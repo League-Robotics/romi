@@ -5,7 +5,7 @@ It talks the HALSim WebSocket protocol to the romi_wpilib_bridge node:
     robotpy sim --nogui --ws-client    (HALSIMWS_HOST / HALSIMWS_PORT select the bridge)
 
 Channel layout follows the Romi convention (see
-docs/design/spec-addenda/wpilib-mapping.md): PWM 0 left motor, PWM 1 right
+docs/design/specification.md section 3.8): PWM 0 left motor, PWM 1 right
 motor, DIO 4/5 left encoder, DIO 6/7 right encoder, DIO 0/1/2 buttons A/B/C,
 DIO 1/2/3 green/red/yellow LEDs, built-in gyro and accelerometer.
 

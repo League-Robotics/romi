@@ -9,4 +9,4 @@ RobotPy 2026.2.2 install):
 
     HALSIMWS_HOST=<bridge IP> HALSIMWS_PORT=3300 robotpy sim --nogui --ws-client
 
-See `docs/design/spec-addenda/wpilib-mapping.md` for the channel layout.
+See `docs/design/specification.md section 3.8` for the channel layout.
