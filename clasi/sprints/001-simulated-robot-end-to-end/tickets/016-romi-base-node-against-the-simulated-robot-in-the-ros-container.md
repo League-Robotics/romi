@@ -19,6 +19,12 @@ Spec 16 level 4. Build `romi_sim` inside the Kilted container, start
 pytest clients, judged against the sim ground truth. Test-only ticket (same
 defect policy as 015).
 
+## Concurrency note
+
+Ticket 018 (fixed-point firmware size work) changes `firmware/core/src/**`
+concurrently. This ticket must not edit `firmware/core`; report firmware defects
+to the team lead. Tests should rely on behaviour, not firmware internals.
+
 ## Owned paths
 
 `tests/integration/ros/**`, `scripts/tests.d/65-ros-sim.sh` (new).

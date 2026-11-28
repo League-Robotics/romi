@@ -231,6 +231,44 @@ None for users (greenfield). The old `romi_base` I2C package and
 tickets are blocked on 001 and, where listed, on their Group 2 inputs;
 merge order within a group is irrelevant because owned paths are disjoint.
 
+## Revision
+
+**Ticket 011 exception: the integrated firmware does not fit the ATmega32U4.**
+Measured on the integrated core: flash 34,668 B vs the 28,672 B budget (5,996 B
+over); static RAM 1,556 B vs 2,000 B (fits). Stub baseline 12,826 B, so the
+core costs about 21.8 KB (motion about 10.6 KB on single-precision soft-float,
+codec and receive path about 3.9 KB, link about 3.3 KB, static construction
+about 1.4 KB, soft-float library about 1.8 KB). `-mcall-prologues` saves 1.06
+KB and replacing `fmodf/sinf/cosf` in `pose.h` saves 0.63 KB; per-direction
+codec and lighter static construction are estimated at about 1.5 KB; about
+2.5 KB would remain.
+
+Decision (team lead): no feature cuts, the budget is physical. Ticket 011's
+functional integration is accepted now so the simulation tickets (015, 016) are
+unblocked. The AVR size acceptance criterion moves from ticket 011 to new
+**ticket 018**, which:
+
+- moves the motion engine to integer/fixed-point arithmetic (no float in the
+  AVR build if achievable);
+- limits codec pack/unpack to the direction the 32U4 uses on AVR (thin `#if`
+  exposure only);
+- lightens static construction and applies size-oriented compiler flags
+  (`-mcall-prologues`, section GC, `-fno-threadsafe-statics`);
+- keeps behaviour identical within stated tolerances, with all stepped tests
+  (motion, link, integration) still passing;
+- keeps the host/sim build and the AVR build on the SAME source: the fixed-point
+  engine is what the simulated robot runs, so there are no forked
+  implementations.
+
+Architectural effects: the module structure and frozen contract headers are
+unchanged (fixed-point is internal to `firmware/core/src/motion`);
+`firmware.h` `kStorageBytes` may change. Ticket 018 owns `firmware/core/src/**`
+and depends on 011; 015 and 016 depend on 011 only, run concurrently with 018,
+and treat `firmware/core` as read-only. Ticket 017 now also depends on 018
+because it records the final size numbers. If fixed-point still does not fit,
+018 throws an exception with numbers and the options (feature cuts).
+Risk update: risk (1) below materialised and is now tracked in ticket 018.
+
 ### Architecture Review (self, full)
 
 - **Consistency**: sections match the ticket ownership table; spec sections
@@ -363,7 +401,8 @@ None.
 | 014 | HTTP/WebSocket web gateway | 001, 008 | 3 |
 | 015 | Link client and planner against real-time simulated robot with fault injection | 006, 007, 011 | 4 |
 | 016 | romi_base node against the simulated robot in the ROS container | 011, 012 | 4 |
-| 017 | One-command compose bring-up, end-to-end tests and run document | 013, 014, 015, 016 | 5 |
+| 018 | Fit the firmware in the 32U4: fixed-point motion engine and size trims | 011 | 4 |
+| 017 | One-command compose bring-up, end-to-end tests and run document | 013, 014, 015, 016, 018 | 5 |
 
 Tickets within a group touch disjoint paths (each ticket lists its owned
 paths) and can run in parallel worktrees. Groups 3 tickets 012, 013 and 014

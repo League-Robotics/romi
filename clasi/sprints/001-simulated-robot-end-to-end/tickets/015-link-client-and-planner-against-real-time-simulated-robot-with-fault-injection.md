@@ -21,6 +21,12 @@ ticket; defects found in other tickets' code are fixed by adding failing tests
 here and reporting them to the team lead (or a minimal fix if the owning ticket
 is already merged and the fix is confined to one function, noted in the ticket).
 
+## Concurrency note
+
+Ticket 018 (fixed-point firmware size work) changes `firmware/core/src/**`
+concurrently. This ticket must not edit `firmware/core`; report firmware defects
+to the team lead. Tests should rely on behaviour, not firmware internals.
+
 ## Owned paths
 
 `tests/integration/pi_logic/**`, `scripts/tests.d/60-pi-logic.sh` (new).
