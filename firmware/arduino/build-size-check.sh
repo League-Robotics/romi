@@ -5,11 +5,17 @@
 #
 #   firmware/arduino/build-size-check.sh
 #
-# Toolchain: docker/avr (arduino-cli, pololu-a-star:avr@5.1.0, Romi32U4 lib),
-# image romi-avr (override with ROMI_AVR_IMAGE; built on first use).
-# Core sources are whatever firmware/core contains now: re-run this after the
-# core changes (ticket 011 requires it to pass on the integrated core).
-# Extra compiler flags for experiments: ROMI_AVR_EXTRA_FLAGS='-mcall-prologues'.
+# Toolchain: docker/avr (arduino-cli, pololu-a-star:avr@5.1.0), image romi-avr
+# (override with ROMI_AVR_IMAGE; built on first use). The HAL uses a vendored
+# subset of the Pololu Romi32U4 library (firmware/arduino/pololu), not the
+# library itself, so its buzzer/LCD/pushbutton code is not linked.
+# Core sources are whatever firmware/core contains now; re-run after changes.
+# Size flags (ticket 018): -mcall-prologues on top of the board's -Os -flto
+# -ffunction-sections -fdata-sections -fno-threadsafe-statics (and linker
+# --gc-sections). Also enforced here: one source for host and AVR
+# (check-single-source.sh) and no floating point in the image.
+# Extra compiler flags for experiments: ROMI_AVR_EXTRA_FLAGS='-fno-tree-fre'.
+# Per-symbol sizes of the last build: build/avr/avr-nm.txt (avr-nm --size-sort -S -C).
 # Exit: 0 ok, 1 over budget, 2 build/usage error, 77 no docker.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -21,6 +27,7 @@ if ! docker image inspect "$IMAGE" >/dev/null 2>&1; then
   docker build -t "$IMAGE" "$ROOT/docker/avr" >&2
 fi
 
+"$ROOT/firmware/arduino/check-single-source.sh" >/dev/null || { "$ROOT/firmware/arduino/check-single-source.sh"; exit 2; }
 OUT="$ROOT/build/avr"
 rm -rf "$OUT"; mkdir -p "$OUT"
 # Stage the sketch: arduino-cli only compiles inside the sketch folder, so the
@@ -30,6 +37,9 @@ S="$OUT/stage/romi_fw"
 mkdir -p "$S/src"
 cp "$ROOT"/firmware/arduino/romi_fw/romi_fw.ino "$S/"
 cp "$ROOT"/firmware/arduino/hal_romi32u4.h "$ROOT"/firmware/arduino/hal_romi32u4.cpp "$S/"
+# Vendored subset of the Pololu Romi32U4 library (motors, encoders, FastGPIO): see
+# firmware/arduino/pololu/README.md. Sketch-local, so the library is not linked.
+cp "$ROOT"/firmware/arduino/pololu/*.h "$ROOT"/firmware/arduino/pololu/*.cpp "$S/"
 cp -R "$ROOT"/firmware/core/include "$S/src/include"
 # The core's own files (sources AND private headers: link/, motion/ headers are
 # included as "motion/profile.h" etc., so src/core is on the include path),
@@ -41,13 +51,34 @@ cp "$ROOT/firmware/arduino/size_budget.json" "$OUT/"
 
 docker run --rm -e ROMI_AVR_EXTRA_FLAGS -v "$OUT":/out -w /out/stage "$IMAGE" bash -euc '
   arduino-cli compile --fqbn pololu-a-star:avr:a-star32U4 \
-    --build-property "compiler.cpp.extra_flags=-I/out/stage/romi_fw/src/include -I/out/stage/romi_fw/src/core -fno-rtti -fno-exceptions -std=gnu++11 -Wall ${ROMI_AVR_EXTRA_FLAGS:-}" \
-    --build-path /out/build --output-dir /out/bin romi_fw
-  AVRSIZE=$(ls /root/.arduino15/packages/arduino/tools/avr-gcc/*/bin/avr-size | head -1)
-  "$AVRSIZE" -A /out/bin/romi_fw.ino.elf > /out/avr-size.txt
+    --build-property "compiler.cpp.extra_flags=-I/out/stage/romi_fw/src/include -I/out/stage/romi_fw/src/core -fno-rtti -fno-exceptions -std=gnu++11 -Wall -mcall-prologues ${ROMI_AVR_EXTRA_FLAGS:-}" \
+    --build-path /out/build --output-dir /out/bin romi_fw || true
+  # arduino-cli refuses to emit output (and exits non-zero) when the image is
+  # too big, but the linked ELF is still in the build path: measure that, so an
+  # over-budget image is reported with numbers instead of as a build error.
+  ELF=/out/build/romi_fw.ino.elf
+  [ -s "$ELF" ] || exit 2
+  BIN=$(dirname "$(ls /root/.arduino15/packages/arduino/tools/avr-gcc/*/bin/avr-size | head -1)")
+  "$BIN/avr-size" -A "$ELF" > /out/avr-size.txt
+  "$BIN/avr-nm" --size-sort -S -C "$ELF" > /out/avr-nm.txt || true
   cat /out/avr-size.txt
 ' 2>&1 | tee "$OUT/build.log" | tail -40
 [ -s "$OUT/avr-size.txt" ] || { echo "build failed (see $OUT/build.log)" >&2; exit 2; }
+
+# One source for host/sim and AVR: same file set, only the documented guards.
+"$ROOT/firmware/arduino/check-single-source.sh" "$OUT/build/compile_commands.json" || exit 2
+
+# No floating point on the 32U4 (ticket 018): any soft-float or libm routine in
+# the image means a float operation crept into firmware/core, and the library
+# (about 2 KB) comes with it.
+FLOATSYMS="$(awk '$3 ~ /^[TtWw]$/ {print $4}' "$OUT/avr-nm.txt" \
+  | grep -E '^(__[a-z]+sf[a-z0-9]*|__[a-z]+df[a-z0-9]*|__fp_[a-z0-9]+|fmod|fmodf|sqrt|sqrtf|sin|sinf|cos|cosf)$' || true)"
+if [ -n "$FLOATSYMS" ]; then
+  echo "FLOATING POINT in the AVR image (not allowed, see ticket 018):" >&2
+  echo "$FLOATSYMS" >&2
+  exit 1
+fi
+echo "no floating point in the AVR image"
 
 mkdir -p "$ROOT/build"
 python3 - "$OUT/avr-size.txt" "$ROOT/firmware/arduino/size_budget.json" "$ROOT/build/size-report.json" <<'PY'

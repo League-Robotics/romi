@@ -55,33 +55,8 @@ void clear(Message* m, uint8_t type, uint8_t seq) {
 }  // namespace
 
 LinkCore::LinkCore(Hal& hal, MotionEngine& motion, LinkOutput& out)
-    : hal_(hal),
-      motion_(motion),
-      out_(out),
-      uid_(0),
-      active_(false),
-      port_(Port::Usb),
-      last_seq_(0),
-      last_status_(ST_OK),
-      report_seq_(0),
-      leds_(0),
-      tlm_period_ms_(kDefaultTlmPeriodMs),
-      wheel_accel_(0),
-      fast_started_(false),
-      slow_started_(false),
-      last_fast_us_(0),
-      last_slow_us_(0),
-      battery_mv_(0),
-      impact_latched_(false),
-      skid_latched_(false),
-      impact_above_(false),
-      skid_above_(false),
-      impact_count_(0),
-      impact_peak_(0),
-      skid_count_(0),
-      skid_peak_(0) {
-  memset(name_, 0, sizeof(name_));
-  memset(&counters_, 0, sizeof(counters_));
+    : LinkData(), hal_(hal), motion_(motion), out_(out) {
+  tlm_period_ms_ = kDefaultTlmPeriodMs;
 }
 
 // ---- Identity -----------------------------------------------------------
