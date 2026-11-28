@@ -1,5 +1,9 @@
 ---
-status: pending
+status: in-progress
+sprint: '001'
+tickets:
+- 001-003
+- 001-011
 ---
 
 # Firmware core: control loops and segment execution

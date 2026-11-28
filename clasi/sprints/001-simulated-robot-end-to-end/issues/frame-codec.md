@@ -1,5 +1,8 @@
 ---
-status: pending
+status: in-progress
+sprint: '001'
+tickets:
+- 001-002
 ---
 
 # Frame codec in C++ and Python, with a decoder tool

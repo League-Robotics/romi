@@ -1,5 +1,9 @@
 ---
-status: pending
+status: in-progress
+sprint: '001'
+tickets:
+- 001-012
+- 001-016
 ---
 
 # `romi_base` ROS node, interfaces and claim

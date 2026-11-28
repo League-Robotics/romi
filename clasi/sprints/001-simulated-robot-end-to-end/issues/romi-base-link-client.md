@@ -1,5 +1,9 @@
 ---
-status: pending
+status: in-progress
+sprint: '001'
+tickets:
+- 001-007
+- 001-015
 ---
 
 # `romi_base` link client (no ROS)

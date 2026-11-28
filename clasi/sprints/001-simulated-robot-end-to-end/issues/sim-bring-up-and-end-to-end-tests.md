@@ -1,5 +1,8 @@
 ---
-status: pending
+status: in-progress
+sprint: '001'
+tickets:
+- 001-017
 ---
 
 # One-command simulated robot and end-to-end tests

@@ -1,5 +1,9 @@
 ---
-status: pending
+status: in-progress
+sprint: '001'
+tickets:
+- 001-008
+- 001-014
 ---
 
 # Web gateway and pages

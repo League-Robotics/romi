@@ -1,5 +1,9 @@
 ---
-status: pending
+status: in-progress
+sprint: '001'
+tickets:
+- 001-004
+- 001-011
 ---
 
 # Firmware core: link, discovery, identity and telemetry

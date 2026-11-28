@@ -1,5 +1,8 @@
 ---
-status: pending
+status: in-progress
+sprint: '001'
+tickets:
+- 001-010
 ---
 
 # Arduino sketch and firmware size check

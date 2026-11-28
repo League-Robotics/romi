@@ -1,5 +1,8 @@
 ---
-status: pending
+status: in-progress
+sprint: '001'
+tickets:
+- 001-005
 ---
 
 # Simulated robot (`romi_sim`)

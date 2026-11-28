@@ -1,5 +1,8 @@
 ---
-status: pending
+status: in-progress
+sprint: '001'
+tickets:
+- 001-009
 ---
 
 # Vendor the upstream WPILib Romi repository as a reference copy
