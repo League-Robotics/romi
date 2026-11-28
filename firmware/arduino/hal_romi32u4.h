@@ -3,7 +3,8 @@
 #ifndef ROMI_FW_ARDUINO_HAL_ROMI32U4_H
 #define ROMI_FW_ARDUINO_HAL_ROMI32U4_H
 
-#include <Romi32U4.h>
+#include "Romi32U4Encoders.h"
+#include "Romi32U4Motors.h"
 
 #include "romi_fw/hal.h"
 
@@ -17,6 +18,11 @@ class HalRomi32U4 : public Hal {
   static const uint8_t kImuAddress = 0x6B;
 
   HalRomi32U4();
+
+  // Objects of this class are never heap-allocated. Declaring the deallocator
+  // keeps the compiler-generated deleting destructor (reached through the
+  // virtual destructor) from linking malloc/free into the 32U4 image.
+  static void operator delete(void*) {}
 
   // Start the serial ports, the IMU and the encoders. Call from setup().
   void begin();
@@ -36,13 +42,9 @@ class HalRomi32U4 : public Hal {
 
  private:
   bool imu_write(uint8_t reg, uint8_t value);
+  bool imu_init();
   bool imu_ok_;
   uint32_t imu_retry_ms_;
-  Romi32U4Encoders encoders_;
-  Romi32U4Motors motors_;
-  Romi32U4ButtonA button_a_;
-  Romi32U4ButtonB button_b_;
-  Romi32U4ButtonC button_c_;
   int16_t last_left_;
   int16_t last_right_;
   int32_t acc_left_;

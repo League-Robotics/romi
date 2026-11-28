@@ -2,6 +2,19 @@
 // 14.4). Field by field, little endian; never memcpy of a struct.
 #include "romi_fw/messages.h"
 
+// Direction trimming (ticket 018). The 32U4 only ever sends reports and only
+// ever receives commands, so on the AVR the other direction of pack()/unpack()
+// is compiled out (those types return false, as for an unknown type). Host and
+// simulation builds keep both directions: the tests and the sim encode commands
+// and decode reports. This is the ONLY target-dependent code in the codec.
+#if defined(__AVR__)
+#define ROMI_FW_CODEC_PACK_COMMANDS 0
+#define ROMI_FW_CODEC_UNPACK_REPORTS 0
+#else
+#define ROMI_FW_CODEC_PACK_COMMANDS 1
+#define ROMI_FW_CODEC_UNPACK_REPORTS 1
+#endif
+
 namespace romi_fw {
 namespace {
 
@@ -46,10 +59,12 @@ int payload_size(uint8_t type) {
     case MSG_SET_IDENTITY: return 5;   // minimum; plus name_len
     case MSG_SET_POSE: return 12;
     case MSG_SET_LEDS: return 2;
+#if ROMI_FW_CODEC_UNPACK_REPORTS
     case MSG_ACK: return 1;
     case MSG_TLM_FAST: return 50;
     case MSG_TLM_SLOW: return 21;
     case MSG_SEG_DONE: return 7;
+#endif
     default: return -1;
   }
 }
@@ -60,6 +75,7 @@ bool pack(const Message& m, uint8_t* payload, size_t cap, size_t* out_len) {
   Writer w(payload, cap);
   const Message::Body& b = m.body;
   switch (m.type) {
+#if ROMI_FW_CODEC_PACK_COMMANDS
     case MSG_JOG:
       w.i16(b.jog.vl); w.i16(b.jog.vr); w.u32(b.jog.s); w.u16(b.jog.time); w.u8(b.jog.flags);
       break;
@@ -83,6 +99,7 @@ bool pack(const Message& m, uint8_t* payload, size_t cap, size_t* out_len) {
     case MSG_SET_LEDS:
       w.u8(b.set_leds.mask); w.u8(b.set_leds.values);
       break;
+#endif
     case MSG_ACK:
       w.u8(b.ack.status);
       break;
@@ -156,6 +173,7 @@ bool unpack(uint8_t type, const uint8_t* payload, size_t len, Message* out) {
     case MSG_SET_LEDS:
       b.set_leds.mask = r.u8(); b.set_leds.values = r.u8();
       break;
+#if ROMI_FW_CODEC_UNPACK_REPORTS
     case MSG_ACK:
       b.ack.status = r.u8();
       break;
@@ -181,6 +199,7 @@ bool unpack(uint8_t type, const uint8_t* payload, size_t len, Message* out) {
       b.seg_done.seg_id = r.u8(); b.seg_done.reason = r.u8(); b.seg_done.flags = r.u8();
       b.seg_done.time_diff = r.i16(); b.seg_done.overshoot = r.u16();
       break;
+#endif
     default:
       return false;
   }

@@ -1,31 +1,36 @@
-// Pose accumulation: integer storage with a float remainder so that tiny
-// per-cycle increments are not lost at large magnitudes.
+// Pose accumulation. x, y (0.1 mm) and yaw (0.01 deg) are the wire values; a
+// remainder in nm / micro-degrees keeps tiny per-cycle increments from being
+// lost at large magnitudes.
 #ifndef ROMI_FW_POSE_H
 #define ROMI_FW_POSE_H
 
-#include <math.h>
 #include <stdint.h>
+
+#include "motion/fixed.h"
 
 namespace romi_fw {
 namespace motion {
 
-inline void accum_add(int32_t* whole, float* frac, float v) {
-  float f = *frac + v;
-  const int32_t i = (int32_t)f;
+// Add `v` to a (whole, remainder) pair where one whole unit is `unit` of the
+// remainder's unit.
+inline void accum_add(int32_t* whole, int32_t* rem, int32_t v, int32_t unit) {
+  const int32_t f = *rem + v;
+  const int32_t i = f / unit;
   *whole += i;
-  *frac = f - (float)i;
+  *rem = f - i * unit;
 }
 
-// Advance x, y (0.1 mm) and yaw (0.01 deg) by dist_mm travelled along the
-// mid-step heading, given the step's heading change in degrees.
-inline void pose_advance(int32_t* x, float* xf, int32_t* y, float* yf,
-                         int32_t* yaw, float* yawf, float dist_mm,
-                         float dtheta_deg) {
-  const float mid_deg = fmodf((float)*yaw * 0.01f + 0.5f * dtheta_deg, 360.f);
-  const float th = mid_deg * 0.01745329f;
-  accum_add(x, xf, dist_mm * 10.f * cosf(th));
-  accum_add(y, yf, dist_mm * 10.f * sinf(th));
-  accum_add(yaw, yawf, dtheta_deg * 100.f);
+// Advance x, y by dist_nm travelled along the mid-step heading and yaw by
+// dtheta_udeg (the step's heading change). xr, yr are nm remainders (unit
+// 1e5 nm = 0.1 mm), yawr a micro-degree remainder (unit 1e4 = 0.01 deg).
+inline void pose_advance(int32_t* x, int32_t* xr, int32_t* y, int32_t* yr,
+                         int32_t* yaw, int32_t* yawr, int32_t dist_nm,
+                         int32_t dtheta_udeg) {
+  const int32_t mid =
+      (*yaw % 36000L) * 10000L + *yawr + dtheta_udeg / 2;   // micro-degrees
+  accum_add(x, xr, mulshr(dist_nm, cos_q15(mid), 15), 100000L);
+  accum_add(y, yr, mulshr(dist_nm, sin_q15(mid), 15), 100000L);
+  accum_add(yaw, yawr, dtheta_udeg, 10000L);
 }
 
 }  // namespace motion

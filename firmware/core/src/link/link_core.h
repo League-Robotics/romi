@@ -33,11 +33,48 @@
 
 namespace romi_fw {
 
-class LinkCore : public LinkLayer {
+// All of LinkCore's own state, as a base class so the constructor can
+// value-initialise it with one compact zeroing loop (smaller than a
+// member-by-member initialiser list on the 32U4).
+struct LinkData {
+  static const uint8_t kDefaultTlmPeriodMs = 20;
+
+  char name_[kMaxName + 1];
+  uint32_t uid_;
+
+  bool active_;
+  Port port_;
+  uint8_t last_seq_;       // last processed command seq, 0 = none since HELLO
+  uint8_t last_status_;
+  uint8_t report_seq_;
+  uint8_t leds_;
+
+  uint8_t tlm_period_ms_;
+  uint16_t wheel_accel_;
+
+  bool fast_started_;
+  bool slow_started_;
+  uint32_t last_fast_us_;
+  uint32_t last_slow_us_;
+
+  uint16_t battery_mv_;
+  bool impact_latched_;
+  bool skid_latched_;
+  bool impact_above_;
+  bool skid_above_;
+  uint8_t impact_count_;
+  int16_t impact_peak_;
+  uint8_t skid_count_;
+  int16_t skid_peak_;
+
+  LinkCounters counters_;
+};
+
+class LinkCore : public LinkLayer, private LinkData {
  public:
   static const uint16_t kEepromMagicAddr = 0;
   static const uint8_t kEepromMagic = 0xA7;
-  static const uint8_t kDefaultTlmPeriodMs = 20;
+  static const uint8_t kDefaultTlmPeriodMs = LinkData::kDefaultTlmPeriodMs;
   static const uint32_t kSlowPeriodUs = 1000000UL;
   static const int16_t kImpactBaseCounts = 9836;       // ~0.6 g
   static const int32_t kSkidThresholdMdps = 60000;     // 60 deg/s (ticket 011: 40 gave a
@@ -45,6 +82,11 @@ class LinkCore : public LinkLayer {
   static const uint16_t kLowBatteryMv = 6000;
 
   LinkCore(Hal& hal, MotionEngine& motion, LinkOutput& out);
+
+  // Objects of this class are never heap-allocated. Declaring the deallocator
+  // keeps the compiler-generated deleting destructor (reached through the
+  // virtual destructor) from linking malloc/free into the 32U4 image.
+  static void operator delete(void*) {}
 
   void begin(uint32_t now_us) override;
   void on_command(Port port, const Message& cmd) override;
@@ -77,35 +119,6 @@ class LinkCore : public LinkLayer {
   MotionEngine& motion_;
   LinkOutput& out_;
 
-  char name_[kMaxName + 1];
-  uint32_t uid_;
-
-  bool active_;
-  Port port_;
-  uint8_t last_seq_;       // last processed command seq, 0 = none since HELLO
-  uint8_t last_status_;
-  uint8_t report_seq_;
-  uint8_t leds_;
-
-  uint8_t tlm_period_ms_;
-  uint16_t wheel_accel_;
-
-  bool fast_started_;
-  bool slow_started_;
-  uint32_t last_fast_us_;
-  uint32_t last_slow_us_;
-
-  uint16_t battery_mv_;
-  bool impact_latched_;
-  bool skid_latched_;
-  bool impact_above_;
-  bool skid_above_;
-  uint8_t impact_count_;
-  int16_t impact_peak_;
-  uint8_t skid_count_;
-  int16_t skid_peak_;
-
-  LinkCounters counters_;
 };
 
 }  // namespace romi_fw

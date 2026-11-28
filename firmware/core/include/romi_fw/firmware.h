@@ -32,7 +32,7 @@ class Firmware {
   // Sized for the objects in firmware.cpp (a static_assert there checks it).
   // The 8-bit AVR has 2-byte pointers and smaller objects than a 64-bit host.
 #if defined(__AVR__)
-  static const size_t kStorageBytes = 700;   // measured: 680 fails, 700 fits
+  static const size_t kStorageBytes = 712;   // measured by bisection on the 32U4 build
 #else
   static const size_t kStorageBytes = 1024;
 #endif
