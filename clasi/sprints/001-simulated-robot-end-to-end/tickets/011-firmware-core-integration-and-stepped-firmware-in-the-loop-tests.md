@@ -1,7 +1,7 @@
 ---
 id: '011'
 title: Firmware core integration and stepped firmware-in-the-loop tests
-status: in-progress
+status: exception
 use-cases:
 - SUC-001
 - SUC-003
@@ -18,6 +18,27 @@ issue:
 - firmware-core-motion.md
 - firmware-core-link-and-telemetry.md
 completes_issue: true
+exception:
+  thrown_by: programmer
+  thrown_at: '2026-11-28T02:49:10.936668+00:00'
+  attempted: 'Integrated codec + MotionCore + LinkCore in the Firmware facade; all
+    other acceptance criteria are met (140 C++ cases pass on macOS and Linux, 28 simtools
+    tests pass). Built the 32U4 sketch with scripts/test-all.sh avr: flash 34668 B
+    vs budget 28672 B (5996 B over); static RAM 1556 B vs 2000 B (fits). The stub
+    baseline is 12826 B flash, so the core costs about 21.8 KB. Largest contributors:
+    MotionCore about 10.6 KB (soft-float), codec plus receive path inlined into the
+    facade about 3.9 KB, LinkCore about 3.3 KB, Firmware static construction about
+    1.4 KB, soft-float library about 1.8 KB. Measured trims: -mcall-prologues saves
+    1.06 KB; replacing fmodf/sinf/cosf in pose.h saves 0.63 KB. Compiler flags (-fno-inline-small-functions
+    etc.) gave nothing more. Estimated further low-risk trims (codec pack/unpack limited
+    to the directions the 32U4 uses, lighter static construction) come to about 1.5
+    KB. That still leaves about 2.5 KB over.'
+  conflict: size_budget.json (flash_budget_bytes 28672) and the ticket 011 acceptance
+    criterion that scripts/test-all.sh avr passes on the integrated core. The budget
+    cannot be met without a structural change (motion engine in fixed point, or dropping
+    features) or a decision to change the budget. Neither is within the programmer's
+    remit, and the ticket forbids silently relaxing the budget.
+  surface: internal
 ---
 <!-- CLASI: Before changing code or making plans, review the SE process in CLAUDE.md -->
 
