@@ -664,6 +664,9 @@ built.
 - **Simulated UART baud**: 115200. A pty on macOS cannot be set to 250000
   (pyserial fails with ENOTTY), and the simulator ignores baud settings; the
   real UART stays at 250000 (3.4).
+- **Planner resync under corruption** (ticket 006): the planner acts on a
+  queue report only for segments the 32U4 has acknowledged, so moves stay
+  exact on a link with 0.3% corrupted bytes.
 - **Telemetry staleness**: `romi_base` treats 1 s without telemetry as a lost
   link (`dead_link_ms`; the link library's own default of 200 ms aborted
   motion on a loaded machine).
@@ -678,9 +681,6 @@ built.
 - **Chained moves stop between them**: the planner brings the robot to rest
   between chained moves instead of blending (tracked as a separate issue;
   `clasi/issues/chained-moves-should-not-stop-between-them.md`).
-- **Planner resync under heavy corruption** (reopened ticket 006): at 0.3% or
-  more corrupted bytes a segment still waiting for its acknowledgement can be
-  taken for one whose completion report was lost, ending a move early.
 - **WPILib joystick** (3.8, UC-017): the bridge must send a `DriverStation`
   `>new_data` frame after each `Joystick` frame.
 

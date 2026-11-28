@@ -198,9 +198,9 @@ Notes from the end-to-end runs:
   has both ports. Closing only the USB port makes `romi_base` fail over to the UART
   within seconds (the link never reads as down); close both ports to see a lost link.
 - `romi_base` treats one second without telemetry as a lost link (`dead_link_ms`).
-- Corruption at 0.1% of the bytes is survived (a few telemetry frames are lost and
-  counted). At 0.3% a known planner defect (ticket 006, stale-queue resync) can
-  finish a move early; see "Known limits".
+- Corruption at 0.1% and 0.3% of the bytes is survived (telemetry frames are lost and
+  counted; the planner waits for each segment's acknowledgement before it believes a
+  stale queue report, ticket 006).
 
 ## Container and pty notes
 
@@ -237,9 +237,7 @@ Tree: ticket 017, with every other ticket of the sprint merged.
   with Docker Desktop (the end-to-end level alone about 3 min 30 s, of which the
   stack comes up in under 10 s once the images and the build exist).
 - End to end (`scripts/test-all.sh e2e`): 37 tests; 36 pass (one of them an XPASS), 1 expected
-  failure: UC-017 (the bridge defect above). The 0.3% corruption run is an expected
-  failure by marker (ticket 006) and passed (XPASS) in these runs: the defect is
-  load- and seed-dependent, so it can also fail.
+  failure: UC-017 (the bridge defect above).
 - Square tour (`scripts/square-tour.sh`, one run): straight: ends 500.2 mm along,
   0.1 mm sideways; square: ends 2.1 mm from the start, heading 359.91 degrees (change
   of 6.2816 rad). Every move `done`, no telemetry frames lost. Peak measured wheel
@@ -272,9 +270,6 @@ Open software items found while building the end-to-end tests:
 - The WPILib bridge does not make joystick data visible to the program
   (UC-017): a `DriverStation` `>new_data` frame must follow each `Joystick` frame.
   The end-to-end test is an expected failure until it is fixed (spec 3.8).
-- The planner's stale-queue resync mis-finishes moves under 0.3% or more byte
-  corruption (reopened ticket 006); the 0.3% end-to-end run is an expected failure
-  that turns green when the fix merges.
 - Chained moves stop between them (tracked as a separate issue); the path is right.
 - `/romi/play` is ignored: the wire format has no buzzer command.
 - The bench-verification issue stays pending: `clasi/issues/` (bench verification of

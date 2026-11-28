@@ -7,7 +7,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 command -v docker >/dev/null 2>&1 || { echo "SKIP: docker not available"; exit 77; }
-ROMI_DOCKER_ARGS="--init ${ROMI_DOCKER_ARGS:-}" scripts/ros-container.sh bash -c '
+# LOCALHOST: single-container level; other containers on the docker network must not hear it
+ROMI_DOCKER_ARGS="--init -e ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST ${ROMI_DOCKER_ARGS:-}" scripts/ros-container.sh bash -c '
   set -e
   cd /work
   cmake -S . -B build/linux -DCMAKE_BUILD_TYPE=Release >/dev/null

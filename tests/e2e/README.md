@@ -37,7 +37,7 @@ control channel), never against what `romi_base` reports.
 | UC-020 provisioning | `host/test_robot_container.py` `test_uc020_*` |
 | UC-022 stop when commands stop | `test_uc022_*`, and `test_uc011_websocket_jog_and_uc022_socket_close_stops` |
 | UC-023 competing programs | `test_uc023_*` (ROS claim), `stack/test_gateway.py` `test_uc023_*` |
-| Fault runs | `stack/test_faults.py`: corrupted link (0.1%; 0.3% is an expected failure, ticket 006), dropped link mid-move and reconnect, USB-to-UART failover, stalled wheel ends `timeout`, push gives a bump |
+| Fault runs | `stack/test_faults.py`: corrupted link (0.1% and 0.3%), dropped link mid-move and reconnect, USB-to-UART failover, stalled wheel ends `timeout`, push gives a bump |
 | Square tour | `stack/test_square_tour.py` and `scripts/square-tour.sh` |
 
 UC-021 (flashing) and UC-024 (external I/O) need hardware and are not here.

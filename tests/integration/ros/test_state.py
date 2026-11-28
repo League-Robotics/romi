@@ -188,6 +188,7 @@ def test_push_gives_exactly_one_bump(robot):
 def test_set_pose_moves_the_odometry_frame(claimed):
     r = claimed
     odom = r.sub(Odometry, "/romi/odom")
+    wait_for(lambda: odom.last is not None, 15, "the first odometry message")
     res = r.call(SetPose, "/romi/set_pose", SetPose.Request(x=1.0, y=-0.5, yaw=0.5))
     assert res.success, res.message
     wait_for(lambda: abs(odom.last.pose.pose.position.x - 1.0) < 0.01, 5, "odom at new pose")

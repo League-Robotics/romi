@@ -30,11 +30,9 @@ def test_corrupted_link_still_gets_there(robot, token):
     wait_for(lambda: robot.status.last.lost_frames > 0, 10, "lost telemetry frames to be counted")
 
 
-@pytest.mark.xfail(strict=False, reason=(
-    "ticket 006 (reopened): the planner's stale-queue resync mis-finishes moves under "
-    ">= 0.3% byte corruption (a SEG waiting for its ACK is taken for one whose SEG_DONE "
-    "was lost, so the goal ends DONE early). Turns green when the fix merges."))
 def test_heavily_corrupted_link_moves_exactly(robot, token):
+    """0.3% of the bytes corrupted (ticket 006: the planner no longer takes a SEG still
+    waiting for its ACK for one whose SEG_DONE was lost)."""
     robot.sim.corrupt(0.003)
     a = robot.truth()
     for _ in range(2):

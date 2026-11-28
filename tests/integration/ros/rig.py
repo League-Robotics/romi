@@ -29,6 +29,10 @@ from romi_simtools.sim import SimProcess, find_sim_binary
 # of our own keeps us from disturbing, or being disturbed by, the others.
 DOMAIN_ID = 20 + os.getpid() % 60
 os.environ["ROS_DOMAIN_ID"] = str(DOMAIN_ID)
+# Containers have near-identical pids, so two of these runs on one docker network
+# can share a domain by chance. Everything here runs in ONE container, so confine
+# discovery to it (scripts/tests.d/65-ros-sim.sh sets this for every process too).
+os.environ.setdefault("ROS_AUTOMATIC_DISCOVERY_RANGE", "LOCALHOST")
 
 LATCHED = QoSProfile(depth=1, reliability=ReliabilityPolicy.RELIABLE,
                      durability=DurabilityPolicy.TRANSIENT_LOCAL)
