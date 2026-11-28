@@ -8,6 +8,10 @@ import time
 
 import pytest
 
+# colcon runs several packages' tests concurrently, each with a fake romi_base on
+# the same /romi/* names: give this process its own DDS domain (gateway: 100-139).
+os.environ["ROS_DOMAIN_ID"] = str(100 + os.getpid() % 40)
+
 rclpy = pytest.importorskip("rclpy")
 
 from aiohttp.test_utils import TestClient, TestServer  # noqa: E402
