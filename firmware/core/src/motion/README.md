@@ -99,6 +99,21 @@ rewrite the hot `mulshr` calls whose operands fit 16 bits as single `mul`s.
    motor dead band it used to wind up unseen and kick a wheel half a second after
    every stop.
 
+## How the tuning sets were found
+
+Not by hand. The gains of each rate were found by a random-restart hill climb
+(about 300 evaluations of 0.4 s each) over ten numbers (Kp, Ki, estimator
+bandwidth, the two position gains, the dead zone, the integrator clamp, and the
+feedforward's G, tau and dead band), scoring the worst of (a) the nominal plant
+metrics of `test_wheel_control.cpp` weighted 1.5x and (b) the worst case over the
+243-plant sweep, each as a ratio to the ticket's criterion. The scorer was the
+test file itself with the derived constants turned into runtime variables in a
+scratch copy of the tree (firmware unchanged otherwise). The search converges to
+the same score from different starting points (1.65 at 200 and 250 Hz, 2.4 at
+100 Hz): the plateau is a property of a fixed PI against a plant whose loop gain
+varies 4x across the sweep, not of the search. A bench re-tune can use the same
+method with logged plant data instead of the simulator.
+
 ## Where the overshoot and swing-back came from
 
 Measured with the simulator's plant (`tests/cpp/motion/test_wheel_control.cpp`,
