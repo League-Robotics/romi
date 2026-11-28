@@ -1,0 +1,69 @@
+{
+  "sprint_id": null,
+  "worktrees": [
+    {
+      "ticket_id": "002",
+      "state": "in_progress",
+      "path": "/Users/eric/proj/robot-projects/worktree-001-002",
+      "branch": "ticket/001-002-frame-codec-c-python-decoder-tool",
+      "created_at": "2026-11-28T02:21:51.032266+00:00"
+    },
+    {
+      "ticket_id": "003",
+      "state": "in_progress",
+      "path": "/Users/eric/proj/robot-projects/worktree-001-003",
+      "branch": "ticket/001-003-firmware-core-motion-engine",
+      "created_at": "2026-11-28T02:21:51.149763+00:00"
+    },
+    {
+      "ticket_id": "004",
+      "state": "in_progress",
+      "path": "/Users/eric/proj/robot-projects/worktree-001-004",
+      "branch": "ticket/001-004-firmware-core-link-identity-and-telemetr",
+      "created_at": "2026-11-28T02:21:51.266929+00:00"
+    },
+    {
+      "ticket_id": "005",
+      "state": "in_progress",
+      "path": "/Users/eric/proj/robot-projects/worktree-001-005",
+      "branch": "ticket/001-005-simulated-robot-plant-real-time-pty-proc",
+      "created_at": "2026-11-28T02:21:51.405899+00:00"
+    },
+    {
+      "ticket_id": "006",
+      "state": "in_progress",
+      "path": "/Users/eric/proj/robot-projects/worktree-001-006",
+      "branch": "ticket/001-006-motion-planner-pure-python",
+      "created_at": "2026-11-28T02:21:51.529119+00:00"
+    },
+    {
+      "ticket_id": "007",
+      "state": "in_progress",
+      "path": "/Users/eric/proj/robot-projects/worktree-001-007",
+      "branch": "ticket/001-007-link-client-and-provisioning-cli-pure-py",
+      "created_at": "2026-11-28T02:21:51.644358+00:00"
+    },
+    {
+      "ticket_id": "008",
+      "state": "in_progress",
+      "path": "/Users/eric/proj/robot-projects/worktree-001-008",
+      "branch": "ticket/001-008-web-pages-and-synthetic-camera-source",
+      "created_at": "2026-11-28T02:21:51.767116+00:00"
+    },
+    {
+      "ticket_id": "009",
+      "state": "cleaned_up",
+      "path": "/Users/eric/proj/robot-projects/worktree-001-009",
+      "branch": "ticket/001-009-vendor-upstream-wpilib-romi-reference",
+      "created_at": "2026-11-28T02:21:51.894503+00:00",
+      "merged_at": "2026-11-28T02:23:40.179019+00:00"
+    },
+    {
+      "ticket_id": "010",
+      "state": "in_progress",
+      "path": "/Users/eric/proj/robot-projects/worktree-001-010",
+      "branch": "ticket/001-010-arduino-sketch-hal-and-containerized-avr",
+      "created_at": "2026-11-28T02:21:52.015130+00:00"
+    }
+  ]
+}

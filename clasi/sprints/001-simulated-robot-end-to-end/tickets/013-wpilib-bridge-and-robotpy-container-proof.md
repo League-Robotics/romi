@@ -1,10 +1,13 @@
 ---
-id: "013"
-title: "WPILib bridge and RobotPy container proof"
-status: open
-use-cases: [SUC-006]
-depends-on: ["001", "009"]
-github-issue: ""
+id: '013'
+title: WPILib bridge and RobotPy container proof
+status: in-progress
+use-cases:
+- SUC-006
+depends-on:
+- '001'
+- 009
+github-issue: ''
 issue: wpilib-bridge.md
 completes_issue: true
 ---
