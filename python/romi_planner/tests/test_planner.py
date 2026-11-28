@@ -473,3 +473,17 @@ def test_no_rclpy_or_pyserial_imported():
             "bad=[m for m in ('rclpy','serial') if m in sys.modules];"
             "sys.exit(1 if bad else 0)")
     assert subprocess.run([sys.executable, "-c", code]).returncode == 0
+
+
+def test_advisory_time_is_never_below_the_closed_form_time():
+    """A 1.4 ms ramp sent as 1 ms is a TIMEOUT on the 32U4 (margin 25 %):
+    advisory times are rounded up (ticket 015)."""
+    from romi_planner import profile
+    segs, _ = profile.round_segments([(151.0, 200.0, 0.5), (0.0, 0.0, 40.0)],
+                                     (151, 200), 0.0)
+    prev = (151, 200)
+    for vl, vr, s, t_ms in segs:
+        exact_ms = 2.0 * (s / 10.0) / (sum(map(abs, prev)) + abs(vl) + abs(vr)) * 1000.0
+        assert t_ms >= exact_ms
+        prev = (vl, vr)
+    assert segs[0][3] == 2      # 1.42 ms, not 1
