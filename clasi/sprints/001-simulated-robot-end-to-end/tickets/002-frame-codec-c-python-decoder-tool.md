@@ -1,7 +1,7 @@
 ---
 id: "002"
 title: "Frame codec (C++, Python, decoder tool)"
-status: in-progress
+status: done
 use-cases: [SUC-001, SUC-002]
 depends-on: ["001"]
 github-issue: ""
@@ -29,12 +29,12 @@ one shared vector file both must reproduce byte for byte, and a decoder CLI.
 
 ## Acceptance Criteria
 
-- [ ] C++ implements every `pack`/`unpack`/`encode_frame`/`StreamParser` declared in `messages.h`; no heap, no exceptions, compiles under `-std=c++11 -fno-exceptions -fno-rtti`.
-- [ ] `protocol/vectors/frames.json` holds vectors for every frame type (including max-size 62-byte frame, 0x00-containing payloads, wrap of seq) as logical fields + expected encoded hex; C++ and Python both pass them byte for byte.
-- [ ] Stream parser: garbage, truncated frames, oversize frames (> 64 encoded), bad CRC dropped (counted); `HELLO\n` and `DEVICE:ROMI:...\n` lines delivered as text; a frame cannot be mistaken for text (property test: random frames never start with `H`/`D`-triggered text mode); resynchronises after garbage on the next 0x00.
-- [ ] Drift test: `protocol/protocol.json` is checked against `messages.h` (parsed) and `messages.py`; changing a field in one fails the test.
-- [ ] `python -m romi_proto.decode_cli <port|file>` prints frames readably (type name, seq, fields, CRC status) and text lines; works on a capture file and on a pty; never opens a port at 1200 baud.
-- [ ] Python codec has no ROS or hardware imports.
+- [x] C++ implements every `pack`/`unpack`/`encode_frame`/`StreamParser` declared in `messages.h`; no heap, no exceptions, compiles under `-std=c++11 -fno-exceptions -fno-rtti`.
+- [x] `protocol/vectors/frames.json` holds vectors for every frame type (including max-size 62-byte frame, 0x00-containing payloads, wrap of seq) as logical fields + expected encoded hex; C++ and Python both pass them byte for byte.
+- [x] Stream parser: garbage, truncated frames, oversize frames (> 64 encoded), bad CRC dropped (counted); `HELLO\n` and `DEVICE:ROMI:...\n` lines delivered as text; a frame cannot be mistaken for text (property test: random frames never start with `H`/`D`-triggered text mode); resynchronises after garbage on the next 0x00.
+- [x] Drift test: `protocol/protocol.json` is checked against `messages.h` (parsed) and `messages.py`; changing a field in one fails the test.
+- [x] `python -m romi_proto.decode_cli <port|file>` prints frames readably (type name, seq, fields, CRC status) and text lines; works on a capture file and on a pty; never opens a port at 1200 baud.
+- [x] Python codec has no ROS or hardware imports.
 
 ## Implementation Plan
 

@@ -1,0 +1,740 @@
+{
+ "version": 1,
+ "vectors": [
+  {
+   "name": "jog_basic",
+   "frame": "JOG",
+   "seq": 1,
+   "fields": {
+    "vl": 100,
+    "vr": -100,
+    "s": 0,
+    "time": 200,
+    "flags": 0
+   },
+   "payload_hex": "64009cff00000000c80000",
+   "encoded_hex": "04010164039cff01010102c80103b79300"
+  },
+  {
+   "name": "jog_zero_bytes",
+   "frame": "JOG",
+   "seq": 7,
+   "fields": {
+    "vl": 0,
+    "vr": 0,
+    "s": 0,
+    "time": 0,
+    "flags": 0
+   },
+   "payload_hex": "0000000000000000000000",
+   "encoded_hex": "0301070101010101010101010103246500"
+  },
+  {
+   "name": "seg_replace",
+   "frame": "SEG",
+   "seq": 2,
+   "fields": {
+    "vl": 300,
+    "vr": 300,
+    "s": 20000,
+    "time": 1500,
+    "flags": 1
+   },
+   "payload_hex": "2c012c01204e0000dc0501",
+   "encoded_hex": "0902022c012c01204e0106dc05018dbc00"
+  },
+  {
+   "name": "seg_chain_negative",
+   "frame": "SEG",
+   "seq": 255,
+   "fields": {
+    "vl": -250,
+    "vr": 250,
+    "s": 4294967295,
+    "time": 65535,
+    "flags": 0
+   },
+   "payload_hex": "06fffa00ffffffffffff00",
+   "encoded_hex": "0602ff06fffa07ffffffffffff0367d400"
+  },
+  {
+   "name": "seg_extremes",
+   "frame": "SEG",
+   "seq": 128,
+   "fields": {
+    "vl": -32768,
+    "vr": 32767,
+    "s": 16777472,
+    "time": 256,
+    "flags": 1
+   },
+   "payload_hex": "0080ff7f00010001000101",
+   "encoded_hex": "0302800480ff7f02010201050101a81900"
+  },
+  {
+   "name": "stop",
+   "frame": "STOP",
+   "seq": 3,
+   "fields": {},
+   "payload_hex": "",
+   "encoded_hex": "0503033f7800"
+  },
+  {
+   "name": "estop",
+   "frame": "ESTOP",
+   "seq": 4,
+   "fields": {},
+   "payload_hex": "",
+   "encoded_hex": "0504044f9100"
+  },
+  {
+   "name": "estop_clear",
+   "frame": "ESTOP_CLEAR",
+   "seq": 5,
+   "fields": {},
+   "payload_hex": "",
+   "encoded_hex": "0505055fb200"
+  },
+  {
+   "name": "config",
+   "frame": "CONFIG",
+   "seq": 6,
+   "fields": {
+    "wheel_accel": 600,
+    "track_width": 141000,
+    "count_len": 4600000,
+    "tlm_period": 20,
+    "timeout_margin": 25
+   },
+   "payload_hex": "5802c8260200c03046001419",
+   "encoded_hex": "0810065802c8260204c030460514193ea800"
+  },
+  {
+   "name": "set_identity",
+   "frame": "SET_IDENTITY",
+   "seq": 9,
+   "fields": {
+    "uid": 3735928559,
+    "name": "romi-one"
+   },
+   "payload_hex": "efbeadde08726f6d692d6f6e65",
+   "encoded_hex": "121109efbeadde08726f6d692d6f6e65c7cf00"
+  },
+  {
+   "name": "set_identity_empty_name",
+   "frame": "SET_IDENTITY",
+   "seq": 10,
+   "fields": {
+    "uid": 0,
+    "name": ""
+   },
+   "payload_hex": "0000000000",
+   "encoded_hex": "03110a0101010103d6f800"
+  },
+  {
+   "name": "set_identity_max_name",
+   "frame": "SET_IDENTITY",
+   "seq": 11,
+   "fields": {
+    "uid": 16711935,
+    "name": "0123456789abcdef"
+   },
+   "payload_hex": "ff00ff001030313233343536373839616263646566",
+   "encoded_hex": "04110bff02ff141030313233343536373839616263646566254c00"
+  },
+  {
+   "name": "set_pose",
+   "frame": "SET_POSE",
+   "seq": 12,
+   "fields": {
+    "x": -123456,
+    "y": 654321,
+    "yaw": -9000
+   },
+   "payload_hex": "c01dfefff1fb0900d8dcffff",
+   "encoded_hex": "0a120cc01dfefff1fb0907d8dcffffb91600"
+  },
+  {
+   "name": "set_leds",
+   "frame": "SET_LEDS",
+   "seq": 13,
+   "fields": {
+    "mask": 7,
+    "values": 5
+   },
+   "payload_hex": "0705",
+   "encoded_hex": "07200d0705ed3800"
+  },
+  {
+   "name": "ack_ok",
+   "frame": "ACK",
+   "seq": 1,
+   "fields": {
+    "status": 0
+   },
+   "payload_hex": "00",
+   "encoded_hex": "03800103f7c400"
+  },
+  {
+   "name": "ack_queue_full",
+   "frame": "ACK",
+   "seq": 200,
+   "fields": {
+    "status": 2
+   },
+   "payload_hex": "02",
+   "encoded_hex": "0680c802794800"
+  },
+  {
+   "name": "ack_bad_argument",
+   "frame": "ACK",
+   "seq": 77,
+   "fields": {
+    "status": 8
+   },
+   "payload_hex": "08",
+   "encoded_hex": "06804d085e0d00"
+  },
+  {
+   "name": "tlm_fast_typical",
+   "frame": "TLM_FAST",
+   "seq": 40,
+   "fields": {
+    "t": 123456,
+    "ack_seq": 5,
+    "ack_status": 0,
+    "seg_id": 3,
+    "queue": 2,
+    "flags": 130,
+    "enc_l": -1000,
+    "enc_r": 1000,
+    "vel_l": -120,
+    "vel_r": 130,
+    "ref_l": -125,
+    "ref_r": 125,
+    "yaw": -4500,
+    "x": 100000,
+    "y": -250000,
+    "gyro": [
+     1,
+     -2,
+     300
+    ],
+    "accel": [
+     -10,
+     20,
+     1000
+    ]
+   },
+   "payload_hex": "40e2010005000302820018fcffffe803000088ff820083ff7d006ceeffffa0860100702ffcff0100feff2c01f6ff1400e803",
+   "encoded_hex": "06812840e2010205040302820718fcffffe803010488ff820483ff7d086ceeffffa0860106702ffcff0108feff2c01f6ff1405e8036eb300"
+  },
+  {
+   "name": "tlm_fast_max_no_zero",
+   "frame": "TLM_FAST",
+   "seq": 41,
+   "fields": {
+    "t": 16843009,
+    "ack_seq": 1,
+    "ack_status": 1,
+    "seg_id": 1,
+    "queue": 1,
+    "flags": 257,
+    "enc_l": 16843009,
+    "enc_r": 16843009,
+    "vel_l": 257,
+    "vel_r": 257,
+    "ref_l": 257,
+    "ref_r": 257,
+    "yaw": 16843009,
+    "x": 16843009,
+    "y": 16843009,
+    "gyro": [
+     257,
+     257,
+     257
+    ],
+    "accel": [
+     257,
+     257,
+     257
+    ]
+   },
+   "payload_hex": "0101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101",
+   "encoded_hex": "3781290101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101881000"
+  },
+  {
+   "name": "tlm_fast_all_zero",
+   "frame": "TLM_FAST",
+   "seq": 0,
+   "fields": {
+    "t": 0,
+    "ack_seq": 0,
+    "ack_status": 0,
+    "seg_id": 0,
+    "queue": 0,
+    "flags": 0,
+    "enc_l": 0,
+    "enc_r": 0,
+    "vel_l": 0,
+    "vel_r": 0,
+    "ref_l": 0,
+    "ref_r": 0,
+    "yaw": 0,
+    "x": 0,
+    "y": 0,
+    "gyro": [
+     0,
+     0,
+     0
+    ],
+    "accel": [
+     0,
+     0,
+     0
+    ]
+   },
+   "payload_hex": "0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+   "encoded_hex": "02810101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101033b7a00"
+  },
+  {
+   "name": "tlm_fast_extremes",
+   "frame": "TLM_FAST",
+   "seq": 255,
+   "fields": {
+    "t": 4294967295,
+    "ack_seq": 255,
+    "ack_status": 255,
+    "seg_id": 255,
+    "queue": 255,
+    "flags": 65535,
+    "enc_l": -2147483648,
+    "enc_r": 2147483647,
+    "vel_l": -32768,
+    "vel_r": 32767,
+    "ref_l": -32768,
+    "ref_r": 32767,
+    "yaw": -2147483648,
+    "x": 2147483647,
+    "y": -1,
+    "gyro": [
+     -32768,
+     32767,
+     -1
+    ],
+    "accel": [
+     32767,
+     -32768,
+     0
+    ]
+   },
+   "payload_hex": "ffffffffffffffffffff00000080ffffff7f0080ff7f0080ff7f00000080ffffff7fffffffff0080ff7fffffff7f00800000",
+   "encoded_hex": "0d81ffffffffffffffffffffff01010680ffffff7f0480ff7f0480ff7f01010a80ffffff7fffffffff0880ff7fffffff7f02800103c61e00"
+  },
+  {
+   "name": "tlm_slow",
+   "frame": "TLM_SLOW",
+   "seq": 17,
+   "fields": {
+    "battery_mv": 7400,
+    "buttons": 2,
+    "crc_errors": 3,
+    "rx_overruns": 1,
+    "i2c_errors": 0,
+    "loop_overruns": 0,
+    "impact_count": 4,
+    "impact_peak": -1500,
+    "skid_count": 2,
+    "skid_peak": 800,
+    "uptime_s": 86400
+   },
+   "payload_hex": "e81c0203000100000000000424fa02200380510100",
+   "encoded_hex": "078211e81c02030201010101010a0424fa022003805101036ed200"
+  },
+  {
+   "name": "seg_done",
+   "frame": "SEG_DONE",
+   "seq": 18,
+   "fields": {
+    "seg_id": 3,
+    "reason": 0,
+    "flags": 3,
+    "time_diff": -35,
+    "overshoot": 12
+   },
+   "payload_hex": "030003ddff0c00",
+   "encoded_hex": "048312030503ddff0c034d1500"
+  },
+  {
+   "name": "seg_done_zero",
+   "frame": "SEG_DONE",
+   "seq": 19,
+   "fields": {
+    "seg_id": 0,
+    "reason": 5,
+    "flags": 0,
+    "time_diff": 0,
+    "overshoot": 0
+   },
+   "payload_hex": "00050000000000",
+   "encoded_hex": "03831302050101010103443c00"
+  },
+  {
+   "name": "seq_wrap_255",
+   "frame": "STOP",
+   "seq": 255,
+   "fields": {},
+   "payload_hex": "",
+   "encoded_hex": "0503ffac5600"
+  },
+  {
+   "name": "seq_wrap_1",
+   "frame": "STOP",
+   "seq": 1,
+   "fields": {},
+   "payload_hex": "",
+   "encoded_hex": "0503017d5800"
+  },
+  {
+   "name": "seq_zero_report",
+   "frame": "SEG_DONE",
+   "seq": 0,
+   "fields": {
+    "seg_id": 1,
+    "reason": 1,
+    "flags": 0,
+    "time_diff": 0,
+    "overshoot": 0
+   },
+   "payload_hex": "01010000000000",
+   "encoded_hex": "02830301010101010103457700"
+  }
+ ],
+ "cobs": [
+  {
+   "name": "single_zero",
+   "raw_hex": "00",
+   "encoded_hex": "0101"
+  },
+  {
+   "name": "two_zeros",
+   "raw_hex": "0000",
+   "encoded_hex": "010101"
+  },
+  {
+   "name": "no_zero",
+   "raw_hex": "112233",
+   "encoded_hex": "04112233"
+  },
+  {
+   "name": "mixed",
+   "raw_hex": "110022000033",
+   "encoded_hex": "02110222010233"
+  },
+  {
+   "name": "trailing_zero",
+   "raw_hex": "112200",
+   "encoded_hex": "03112201"
+  },
+  {
+   "name": "max_frame_62_no_zero",
+   "raw_hex": "020910171e252c333a41484f565d646b727980878e959ca3aab1b8bfc6cdd4dbe2e9f0f7030a11181f262d343b424950575e656c737a81888f969da4abb2",
+   "encoded_hex": "3f020910171e252c333a41484f565d646b727980878e959ca3aab1b8bfc6cdd4dbe2e9f0f7030a11181f262d343b424950575e656c737a81888f969da4abb2"
+  },
+  {
+   "name": "max_frame_62_zeros",
+   "raw_hex": "0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+   "encoded_hex": "010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101"
+  },
+  {
+   "name": "run_254",
+   "raw_hex": "0101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101",
+   "encoded_hex": "ff010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101"
+  },
+  {
+   "name": "run_255",
+   "raw_hex": "010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101",
+   "encoded_hex": "ff01010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010201"
+  },
+  {
+   "name": "run_254_then_zero",
+   "raw_hex": "010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010100",
+   "encoded_hex": "ff01010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101"
+  }
+ ],
+ "stream": [
+  {
+   "name": "single_frame",
+   "input_hex": [
+    "04010164039cff01010102c80103b79300"
+   ],
+   "events": [
+    {
+     "kind": "frame",
+     "vector": "jog_basic"
+    }
+   ]
+  },
+  {
+   "name": "byte_at_a_time",
+   "input_hex": [
+    "0a120cc01dfefff1fb0907d8dcffffb91600"
+   ],
+   "split": 1,
+   "events": [
+    {
+     "kind": "frame",
+     "vector": "set_pose"
+    }
+   ]
+  },
+  {
+   "name": "two_frames_one_chunk",
+   "input_hex": [
+    "0503033f78000902022c012c01204e0106dc05018dbc00"
+   ],
+   "events": [
+    {
+     "kind": "frame",
+     "vector": "stop"
+    },
+    {
+     "kind": "frame",
+     "vector": "seg_replace"
+    }
+   ]
+  },
+  {
+   "name": "hello_then_frame",
+   "input_hex": [
+    "48454c4c4f0a03800103f7c400"
+   ],
+   "events": [
+    {
+     "kind": "text",
+     "text": "HELLO"
+    },
+    {
+     "kind": "frame",
+     "vector": "ack_ok"
+    }
+   ]
+  },
+  {
+   "name": "device_line_then_frame",
+   "input_hex": [
+    "4445564943453a524f4d493a726f626f743a726f6d692d6f6e653a64656164626565660a078211e81c02030201010101010a0424fa022003805101036ed200"
+   ],
+   "events": [
+    {
+     "kind": "text",
+     "text": "DEVICE:ROMI:robot:romi-one:deadbeef"
+    },
+    {
+     "kind": "frame",
+     "vector": "tlm_slow"
+    }
+   ]
+  },
+  {
+   "name": "text_split_across_chunks",
+   "input_hex": [
+    "48454c",
+    "4c4f0a444556",
+    "4943453a780a"
+   ],
+   "events": [
+    {
+     "kind": "text",
+     "text": "HELLO"
+    },
+    {
+     "kind": "text",
+     "text": "DEVICE:x"
+    }
+   ]
+  },
+  {
+   "name": "frame_with_newline_byte",
+   "input_hex": [
+    "030107010101010101010101010324650007200d0705ed3800"
+   ],
+   "events": [
+    {
+     "kind": "frame",
+     "vector": "jog_zero_bytes"
+    },
+    {
+     "kind": "frame",
+     "vector": "set_leds"
+    }
+   ],
+   "note": "0x0a inside frames is data"
+  },
+  {
+   "name": "garbage_then_frame",
+   "input_hex": [
+    "ff10aa5b000504044f9100"
+   ],
+   "events": [
+    {
+     "kind": "crc_error"
+    },
+    {
+     "kind": "frame",
+     "vector": "estop"
+    }
+   ]
+  },
+  {
+   "name": "garbage_no_delimiter_then_frame",
+   "input_hex": [
+    "ff10aa5b",
+    "000504044f9100"
+   ],
+   "events": [
+    {
+     "kind": "crc_error"
+    },
+    {
+     "kind": "frame",
+     "vector": "estop"
+    }
+   ]
+  },
+  {
+   "name": "truncated_frame_then_frame",
+   "input_hex": [
+    "0902022c012c000505055fb200"
+   ],
+   "events": [
+    {
+     "kind": "crc_error"
+    },
+    {
+     "kind": "frame",
+     "vector": "estop_clear"
+    }
+   ]
+  },
+  {
+   "name": "bad_crc_dropped",
+   "input_hex": [
+    "0810465802c8260204c030460514193ea8000810065802c8260204c030460514193ea800"
+   ],
+   "events": [
+    {
+     "kind": "crc_error"
+    },
+    {
+     "kind": "frame",
+     "vector": "config"
+    }
+   ]
+  },
+  {
+   "name": "oversize_dropped",
+   "input_hex": [
+    "414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141410003800103f7c400"
+   ],
+   "events": [
+    {
+     "kind": "overrun"
+    },
+    {
+     "kind": "frame",
+     "vector": "ack_ok"
+    }
+   ]
+  },
+  {
+   "name": "oversize_no_delimiter_resync",
+   "input_hex": [
+    "41414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414141",
+    "0003800103f7c400"
+   ],
+   "events": [
+    {
+     "kind": "overrun"
+    },
+    {
+     "kind": "frame",
+     "vector": "ack_ok"
+    }
+   ]
+  },
+  {
+   "name": "frame_64_encoded_bad_format",
+   "input_hex": [
+    "3f020910171e252c333a41484f565d646b727980878e959ca3aab1b8bfc6cdd4dbe2e9f0f7030a11181f262d343b424950575e656c737a81888f969da4abb2000503033f7800"
+   ],
+   "events": [
+    {
+     "kind": "crc_error"
+    },
+    {
+     "kind": "frame",
+     "vector": "stop"
+    }
+   ]
+  },
+  {
+   "name": "empty_frames_ignored",
+   "input_hex": [
+    "00000503033f780000"
+   ],
+   "events": [
+    {
+     "kind": "frame",
+     "vector": "stop"
+    }
+   ]
+  },
+  {
+   "name": "garbage_swallows_text_until_delimiter",
+   "input_hex": [
+    "ff1048454c4c4f0a0048454c4c4f0a"
+   ],
+   "events": [
+    {
+     "kind": "crc_error"
+    },
+    {
+     "kind": "text",
+     "text": "HELLO"
+    }
+   ]
+  },
+  {
+   "name": "long_text_line_overrun",
+   "input_hex": [
+    "4445564943453a78787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878780a000503033f7800"
+   ],
+   "events": [
+    {
+     "kind": "overrun"
+    },
+    {
+     "kind": "frame",
+     "vector": "stop"
+    }
+   ]
+  },
+  {
+   "name": "seq_wrap_sequence",
+   "input_hex": [
+    "0503ffac56000503017d5800"
+   ],
+   "events": [
+    {
+     "kind": "frame",
+     "vector": "seq_wrap_255"
+    },
+    {
+     "kind": "frame",
+     "vector": "seq_wrap_1"
+    }
+   ]
+  }
+ ]
+}
