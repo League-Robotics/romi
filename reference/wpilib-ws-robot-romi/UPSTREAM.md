@@ -36,8 +36,8 @@ Treat it as untrusted third-party code.
   `package-lock.json` (about 215 KB) and `firmware/romi-pins.jpg`; no
   generated or binary build output exists upstream. Images under `resources/`
   and `firmware/` were kept.
-- Size of vendored tree (without `.git`): about 2.6 MB on disk (du), of which
-  `UPSTREAM.md` is negligible.
+- Size of vendored tree (without `.git`): about 1.5 MB (du -sk: 1528 KB), of which
+  `UPSTREAM.md` is a few KB.
 
 ## Quick index for ticket 013 (paths relative to this directory)
 
