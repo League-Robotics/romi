@@ -1,0 +1,659 @@
+# Romi robot software: specification
+
+Status: initial, 2026-11-27. Assembled from the stakeholder design
+conversation of that date. Items are tagged where they are not settled:
+
+- **UNVERIFIED**: an assumption that must be proven on the bench.
+- **OPEN**: the stakeholder has not decided.
+- **PROPOSED**: suggested by the team-lead, not yet confirmed.
+- **PROVISIONAL**: a working value or name expected to change.
+
+Summary: [overview.md](overview.md). Use cases: [usecases.md](usecases.md).
+
+## 1. Goals
+
+1. Programs that drive the robot run on the robot.
+2. The robot can also be driven by an external program over an HTTP or
+   WebSocket interface.
+3. The robot has a web interface with a viewer for cameras. It may also have
+   a driving interface with on-screen direction buttons, and may read
+   joysticks so the robot can be driven with a joystick.
+4. The Raspberry Pi programming interface is WPILib in Python.
+5. An external program can send motion messages to `romi_base` and drive the
+   robot "just as you would normally do with ROS", and a ROS node on the Pi
+   can issue the same commands to run an autonomous program.
+
+## 2. Hardware and starting point
+
+- Pololu Romi chassis, Romi 32U4 Control Board (ATmega32U4, 16 MHz, about
+  28 KB usable flash, 2.5 KB RAM), Raspberry Pi 4.
+- On the control board: two motor drivers, a quadrature encoder per wheel,
+  buttons A/B/C, three LEDs, a buzzer, battery voltage sensing, and an
+  LSM6DS33 gyro/accelerometer.
+- Today the Pi runs Ubuntu 24.04 arm64 with ROS 2 Kilted and the `romi_base`
+  node (see the repository README). `romi_base` talks to the `romi_ros_fw`
+  firmware through an I2C shared buffer, commands the motors open loop, and
+  publishes odometry, battery and buttons.
+
+### 2.1 The I2C bus
+
+- The 32U4's pins 2 (SDA) and 3 (SCL), the Pi's I2C bus 1 and the IMU share
+  one bus. The 32U4 is at 5 V; the IMU and the Pi sit on the 3.3 V side,
+  joined through on-board level shifters.
+- With Pololu's Pi-slave library the Pi is the bus master, and the 32U4
+  cannot read the IMU. Pololu staff confirm this and offer no workaround
+  (<https://forum.pololu.com/t/pololurpislave-lsm6/16116>; board guide
+  sections <https://www.pololu.com/docs/0J69/3.4>, `/3.7`, `/3.8`).
+- The IMU can be detached by cutting the jumpers "IMU SDA Jmp" and "IMU SCL
+  Jmp". This design does not need that.
+- IMU address: 0x6B per the upstream WPILib code. **UNVERIFIED** against the
+  datasheet.
+
+## 3. Architecture decisions
+
+### 3.1 ROS 2 and WPILib both run
+
+WPILib is the programming interface for robot code; ROS 2 is the
+communication layer to other machines. There is no choice to make between
+them.
+
+### 3.2 `romi_base` is the single coordination point
+
+`romi_base` is the only process that talks to the 32U4. The WPILib program,
+the web gateway, external programs and autonomous ROS nodes are its clients.
+
+### 3.3 The 32U4 is the I2C master and reads the IMU
+
+The firmware uses I2C as master and reads the gyro inside its control loop.
+The Pi stays wired to the bus through the 40-pin header, but no software on
+it opens bus 1; the SD-card image must not probe or use it.
+
+**UNVERIFIED**: the 32U4 reads the IMU reliably while the Pi is attached and
+silent. This is an early bench task.
+
+Consequence: any other sensor on that bus is read by the 32U4 and forwarded,
+since the Pi is no longer master there.
+
+### 3.4 The control link is serial, USB or UART
+
+- **USB serial**: a cable from a Pi USB port to the 32U4's micro-USB port.
+  This is the cable used for flashing; it becomes a permanent part of the
+  robot. No hardware change.
+- **UART**: 32U4 pins 0 (receive) and 1 (transmit) to the Pi's UART through
+  the board's spare level shifters LS1 to LS3. Not wired by default; needs
+  jumper wires. The level shifters are required because the 32U4 is at 5 V
+  and the Pi's pins are 3.3 V. The Pi's UART must be enabled in its boot
+  configuration. Where the pads are physically accessible has not been
+  checked.
+- UART speed is fixed at **250,000 baud**, which the 16 MHz clock produces
+  exactly.
+- `romi_base` has a link setting: `usb`, `uart` or `auto` (default).
+
+USB details the implementation must handle:
+
+- The firmware must not block when nothing on the Pi has the USB port open.
+- The Pi must never open the port at 1,200 baud, which drops the 32U4 into
+  its bootloader.
+- The flash script must stop `romi_base` first, because it holds the port.
+
+### 3.5 Link discovery
+
+Discovery uses the radio-robot-lib device announcement
+(`protocol.md` section 2.4).
+
+- At start-up the 32U4 writes the announcement line on **both** serial ports:
+  `DEVICE:<role>:<common_name>:<device_name>:<serial>`.
+- The role is `ROMI`, for example `DEVICE:ROMI:robot:<name>:<serial>`. This
+  role is new; the library's examples use `NEZHA2` and `RADIOBRIDGE`. The
+  library itself lists emitting this banner format as an open task.
+- The 32U4 answers `HELLO` with the same line, on the port `HELLO` arrived
+  on. The Pi boots more slowly than the 32U4 and will usually miss the
+  start-up announcement, so it asks.
+- The port that sent the latest `HELLO` is the active link: commands are
+  accepted from it and telemetry is sent to it. `HELLO` already resets the
+  command sequence, so changing links is a clean restart.
+- In `auto`, `romi_base` sends `HELLO` on each candidate port and uses the
+  one that answers with a `DEVICE:` line, preferring USB if both answer. It
+  logs the chosen link and the announced name.
+- The device name and a made-up random UID are stored in the 32U4's EEPROM,
+  written once per robot by a provisioning command. **OPEN**: which tool
+  sends that command, given that only `romi_base` talks to the 32U4.
+
+### 3.6 Wire protocol
+
+The link carries **binary frames**: COBS framing with a CRC-16 on each
+frame. This replaces the earlier plan to use radio-robot-lib's ASCII line
+protocol; reusing that library's protocol handler is not a goal. The motion
+concepts and vocabulary still come from the radio-robot-lib wiki.
+
+- **Framing.** Each frame is COBS-encoded and ends in a zero byte. The
+  payload is a frame type, a sequence number, the fields, and a CRC-16.
+  A frame whose CRC fails is dropped.
+- **Discovery stays text.** `HELLO` and the `DEVICE:` announcement of 3.5
+  remain ASCII lines. Text never contains a zero byte and COBS frames end
+  in one, so the two cannot be confused on the same port.
+- **Reliability.** Every command frame carries a sequence number. Every
+  telemetry frame carries the last sequence number the 32U4 accepted. Move
+  segments are resent until acknowledged and are executed once, in order.
+  Jogs are a stream and are never resent.
+- **Tooling.** The stream is not readable in a terminal, so the project
+  needs a small decoder for logging and debugging.
+
+**UNVERIFIED**: that the firmware (I2C master, two serial ports, control
+loops, IMU fusion, pose estimate, segment queue, frame codec and EEPROM
+identity) fits the 32U4. This is an early task.
+
+### 3.7 What runs where
+
+On the 32U4:
+
+- closed-loop wheel speed on the encoders;
+- yaw closed with the gyro fused with the encoders;
+- segment execution, interpolating at its own loop rate;
+- a small segment queue;
+- expiry and timeout behaviour;
+- gyro bias calibration at start-up;
+- distance and heading references, integrated from the commanded profile, so
+  that moves land on their commanded distance and not merely follow a
+  velocity.
+
+On the Pi, in `romi_base`:
+
+- the planner, which decomposes trapezoidal velocity profiles into segments;
+- limit checking before anything is sent;
+- twist-to-wheel conversion;
+- odometry;
+- the motion API of section 4, exposed to ROS clients.
+
+At connect, the Pi sends the acceleration limits and the track width to the
+32U4, so there is one set of numbers and both sides compute from it. The
+32U4 needs the limits for jogs and for computing segment timing, and the
+track width to relate the gyro to the wheel difference.
+
+Jerk limiting is a later addition. Because the 32U4 computes each segment's
+profile itself, it can be added inside the firmware without changing the
+wire format.
+
+### 3.8 WPILib
+
+A Python WPILib (RobotPy) program runs on the Pi in simulation mode and
+speaks the HALSim WebSocket protocol on localhost. A bridge node translates
+that to `romi_base`'s ROS interface. Because the link is a WebSocket, the
+same robot program can also run on a laptop.
+
+WPILib commands each motor directly and reads raw encoder counts, so
+`romi_base` needs wheel-level interfaces as well as body-level ones.
+
+**UNVERIFIED**: that RobotPy and its HALSim WebSocket extension install and
+run on the Pi's arm64 Ubuntu 24.04. Prove this early.
+
+**OPEN**, raised during drafting:
+
+- WPILib motor outputs are normalised from -1 to 1, while the 32U4 closes the
+  loop on wheel speed. The mapping is not defined. It probably needs a
+  maximum wheel speed, and today's `max_wheel_speed` is an unmeasured
+  placeholder.
+- A WPILib motor output holds until changed, but a jog expires. The bridge
+  would have to resend continuously while the program is enabled.
+
+### 3.9 The upstream WPILib Romi repository
+
+<https://github.com/wpilibsuite/wpilib-ws-robot-romi> (TypeScript/Node,
+v1.4.0, commit `8948c99`, last commit December 2022) is a **reference**, not
+code this project runs. It is useful for the HALSim channel mapping, the LSM6
+IMU driver, the configurable-pin firmware pattern and the low-voltage cutoff.
+
+- Vendor a copy into the repository for reference and record the upstream
+  commit. It does not need to build.
+- Licence: `package.json` says ISC; there is no LICENSE file. The bundled
+  `ServoT3` library has its own terms, not yet checked.
+- The HALSim WebSocket protocol implementation is not in that repository; it
+  lives in the npm dependencies `@wpilib/wpilib-ws-robot` and
+  `node-wpilib-ws`.
+
+## 4. Motion API at `romi_base`
+
+Programs command motion through the six operations of the radio-robot-lib
+motion API (`motion-api.md`), plus stopping:
+
+| Operation | Arguments | Bounded by |
+|---|---|---|
+| `wheels_v` | left, right, duration | time |
+| `wheels_x` | left, right, cruise, timeout | per-wheel distance |
+| `move_v` | v_x, omega, duration | time |
+| `move_x` | distance, rotation, cruise, timeout | body displacement and heading |
+| `go_to_r` | x, y, speed, arrive, timeout | arrival, robot frame |
+| `go_to_w` | x, y, speed, arrive, timeout | arrival, world frame |
+| `stop`, `estop` | | |
+
+The stakeholder's three layers map onto these:
+
+1. **Raw wheel speeds**, still closed loop on each wheel: `wheels_v`.
+2. **Twist**, body forward velocity and yaw rate, closed with encoders and
+   IMU together: `move_v`. This is the normal way to command the robot;
+   wheel speeds exist "because sometimes you want to do that".
+3. **Relative go-to**, a trapezoidal velocity profile producing a
+   displacement in body distance and in yaw, "commanding it to take a
+   curve": `move_x`.
+
+Commands either **chain** or **replace**:
+
+- Chaining links velocities so acceleration limits are maintained, and lets a
+  complex motion be built from several moves.
+- Replace removes everything queued and proceeds from the current velocity.
+- Joystick driving is a stream of replace messages. When they stop, the last
+  one expires and the robot stops.
+
+The Pi checks body and yaw limits before sending anything.
+
+Rules carried over from the wiki:
+
+- No unbounded command exists.
+- `stop` acts on the current motion; it is not queued behind it.
+- `estop` latches and clears the queue. It is for faults, not ordinary
+  control flow.
+
+## 5. Wire primitives: two verbs, one argument list
+
+Working names `JOG` and `SEG` (**PROVISIONAL**; the stakeholder agreed to two
+verbs but has not named them). On the wire each is a frame type (3.6).
+
+Arguments, the same for both:
+
+| Field | Meaning |
+|---|---|
+| end left velocity | left wheel velocity at the end of the segment |
+| end right velocity | right wheel velocity at the end of the segment |
+| distance `s` | total wheel travel, defined in 5.1 |
+| time | expiry for a jog; advisory duration for a move segment |
+| id | identifies the segment in telemetry |
+
+`SEG` also says whether it chains or replaces.
+
+- End velocities are **wheel** velocities. This makes the wheel layer and the
+  twist layer the same primitive; `romi_base` converts twists to wheel
+  velocities.
+- Start velocities are never sent. They are the commanded (reference)
+  velocities at the moment the segment begins, not the measured ones: the end
+  of the previous segment when chaining, the current reference when
+  replacing.
+- Units: **PROVISIONAL**, following the wiki: mm, mm/s and ms, as binary
+  integers.
+- **PROPOSED**: the segment id is the frame's sequence number, so there is
+  one number to track, not two.
+
+### 5.1 The distance bound
+
+`s = |left wheel distance| + |right wheel distance|`
+
+| Motion | `s` |
+|---|---|
+| Straight of length `d` | `2d` |
+| Arc wider than the robot, centre-line length `d` | `2d` |
+| Pivot in place through `theta`, track width `b` | `b * theta` |
+| Tight arc, wheels turning opposite ways | `b * theta` |
+
+In general `s = max(2d, b * theta)`. It is never zero while the robot moves
+and, with the no-reversal rule below, only increases. Pivots need no special
+case.
+
+### 5.2 Timing
+
+Each wheel ramps linearly from its start velocity to its end velocity. With
+`sigma = |vL| + |vR|`:
+
+`T = 2s / (sigma_start + sigma_end)`
+
+Each wheel's distance is its average velocity times `T`. From those two
+distances the Pi computes body distance and heading change in closed form,
+including for segments whose curvature changes.
+
+The firmware runs the ramp on its clock, using the acceleration derived from
+the start velocities, the end velocities and `s`. It does not set speed from
+measured distance, because a segment starting from rest would then never
+start.
+
+### 5.3 `JOG`
+
+- Always replaces the queue.
+- Ramps from the current velocity to the target at the acceleration limits,
+  with both wheels scaled to arrive together so the curve keeps its shape.
+- Ignores `s`. How long the ramp takes and how far it travels are not
+  constrained.
+- `time` is the expiry. After it, the robot ramps to zero.
+
+### 5.4 `SEG` (move segment)
+
+- `s` is binding.
+- `time` is advisory: it is the duration the Pi computed.
+- The 32U4 computes the profile itself. If the Pi and the 32U4 disagree, the
+  distance is kept and the difference appears in time.
+- The 32U4 reports the difference between the advisory time and its own
+  computed duration in telemetry.
+- The advisory time plus a margin is the timeout backstop. A segment that
+  has not finished by then ends with reason `timeout`.
+- A full straight trapezoid is three segments: accelerate, cruise, decelerate
+  to zero. Segments are sent far less often than the control loop runs.
+
+### 5.5 Edge and error rules
+
+1. **Required acceleration exceeds the limit.** Accelerate at the limit, end
+   the segment at the commanded distance, and carry the velocity actually
+   reached into the next segment. Flag it in telemetry. Distance is kept; the
+   error appears in velocity and time.
+2. **The same case with an end velocity of zero.** Brake at the limit and
+   overshoot. Report the overshoot in telemetry so the Pi can correct it.
+3. **Rest to rest in one segment** (`sigma_start + sigma_end = 0`):
+   rejected.
+4. **No reversal within a segment, per wheel.** A wheel's start and end
+   velocities may not have opposite signs. Going from a straight into a pivot
+   therefore needs an intermediate segment ending with that wheel stopped.
+   The Pi's planner arranges this; the 32U4 only rejects violations.
+5. **Empty queue at non-zero velocity** is a normal case. The 32U4
+   immediately inserts and runs a segment that ramps to zero.
+6. **Full queue.** The queue is small (4 to 8 segments, **PROVISIONAL**). A
+   full queue rejects the command.
+
+The 32U4 does not otherwise check limits; it trusts what the Pi sends.
+
+### 5.6 Status reported for segments
+
+Telemetry (section 9) reports at least:
+
+- the id of the segment in progress;
+- queue depth;
+- the acceleration-limited flag, overshoot amount and timing difference from
+  5.4 and 5.5;
+- a saturation flag when the motors cannot follow the reference.
+
+The yaw rate ramps over whatever duration the distance dictates, so it can
+exceed the yaw acceleration limit on its own. Rule 1 applies to it as well.
+
+## 6. ROS interface on `romi_base` (PROPOSED)
+
+Commands:
+
+| Interface | Type | Purpose |
+|---|---|---|
+| `cmd_vel` | standard Twist | velocity driving; becomes a jog with a short expiry |
+| move action | custom | distance-bound moves with chain or replace, an id and a completion reason (`stop`, `timeout`, `estop`, `aborted`) |
+| wheel command | custom | raw wheel speeds, for the WPILib bridge |
+| claim | custom service | take control of the robot (section 10) |
+
+State, republished from the 32U4's telemetry as standard messages:
+
+- `nav_msgs/Odometry` and TF, from the 32U4's pose estimate;
+- `sensor_msgs/Imu`, from the raw gyro and accelerometer;
+- `sensor_msgs/JointState`, for the wheels;
+- `sensor_msgs/BatteryState`;
+- buttons, as today;
+- bump and skid events, which have no standard message, as a small custom
+  one.
+
+`/romi/play` (buzzer) remains.
+- A non-ROS external program uses an HTTP/WebSocket gateway that translates
+  to the same calls. Candidates: `rosbridge_suite` and `web_video_server`
+  (**UNVERIFIED** for ROS 2 Kilted).
+
+## 7. Web interface
+
+- A camera viewer.
+- A drive page with on-screen direction buttons.
+- Browser gamepad support. A gamepad may either drive directly, as jogs, or
+  be passed to the WPILib program as its driver-station joystick.
+
+## 8. Candidate scope, lower priority
+
+- LED control and analog readings exposed in ROS. The firmware has both
+  today; the node exposes neither.
+- Configurable general pins (digital in or out, analog, servo), following
+  the upstream firmware's pattern.
+- Encoder reset.
+- Low-battery motor cutoff.
+- Additional I2C sensors, read by the 32U4.
+
+## 9. Telemetry from the 32U4
+
+What the stakeholder asked for: accumulated encoder counts, wheel velocities
+and positions, current yaw, the IMU readings including all acceleration axes
+(to see a slope, a tilt or jostling), an indication of being bumped, and the
+32U4's own position estimate synthesised from its odometry.
+
+**Fast frame**, 50 Hz, about 50 bytes (roughly a tenth of the UART's
+capacity at 250,000 baud):
+
+- timestamp;
+- last accepted command sequence number;
+- id of the segment in progress, queue depth, status flags (5.5);
+- accumulated encoder counts and velocity, each wheel;
+- fused yaw;
+- pose estimate: x, y, heading;
+- raw gyro, three axes; raw accelerometer, three axes.
+
+**Slow frame**, about 1 Hz: battery voltage, buttons, fault counters.
+
+**Bump detection.** A hard hit that moves or skids the robot changes its
+position in a way odometry does not account for. A hit is shorter than a
+telemetry period, so the 32U4 detects it and latches it until reported:
+
+- *impact*: acceleration beyond a threshold that the commanded motion does
+  not explain;
+- *skid*: gyro yaw rate disagreeing with the yaw rate implied by the wheels.
+
+Each sets a flag and a counter and records the peak magnitude. Tilt and
+slope are derived on the Pi from the accelerometer axes.
+
+Rates, frame sizes and thresholds are **PROVISIONAL**.
+
+## 10. Arbitration
+
+Arbitration happens in `romi_base`, on the messages sent to it.
+
+- **Programs exclude one another.** If two programs command motion, one has
+  the robot and the other is refused.
+- **Claim with a lease (to be tried).** A program asks `romi_base` for
+  control and receives a lease that it must keep renewing. While the lease
+  is held, commands from anyone else are refused. If the program stops
+  renewing, because it exited or crashed, the lease lapses and the robot is
+  free to be claimed again. The stakeholder agreed to try this.
+- **Joystick with a program: deferred.** The usual case is to stop the
+  program and then drive with the joystick. Mixing a joystick into a running
+  program is not designed now. If it is wanted later, the likely approach is
+  an autonomous program that itself sends jogs and tracks where the robot
+  is. For now, assume the higher level can select which source's messages
+  are passed on.
+
+## 11. Greenfield
+
+There is no migration. Nothing in the existing I2C shared-buffer link
+(`a_star.py`, `romi_ros_fw`) has to keep working while the new design is
+built.
+
+## 12. Open items
+
+- **Verb names** for `JOG` and `SEG`.
+- **Provisioning tool** for the EEPROM name and UID (3.5).
+- **WPILib output mapping and resend** (3.8).
+- **Wire units and field widths** (5, 9): provisional values chosen in
+  section 14; the stakeholder has not reviewed them.
+- **ROS interface details** (6): message definitions and topic names.
+
+## 13. Early verification tasks
+
+1. RobotPy with the HALSim WebSocket extension runs on the Pi (3.8).
+2. The 32U4 reads the IMU as master with the Pi attached and silent (3.3).
+3. The firmware fits in flash and RAM (3.6).
+
+
+## 14. Wire format (PROVISIONAL, chosen so work can start)
+
+These numbers settle "wire units and field widths" well enough to build
+against. They were chosen by the team lead, not the stakeholder, and can be
+changed in one place: the protocol definition is a single table that the C++
+and Python codecs are both generated from or tested against (shared test
+vectors).
+
+### 14.1 Frame
+
+Before encoding, a frame is:
+
+`type:u8  seq:u8  payload[0..58]  crc:u16`
+
+- CRC is CRC-16/CCITT-FALSE (polynomial 0x1021, initial value 0xFFFF, no
+  reflection), over `type`, `seq` and `payload`, stored little-endian.
+- The frame is COBS-encoded and followed by one 0x00 byte.
+- All multi-byte fields are little-endian, packed, no padding.
+- Largest frame before encoding: 62 bytes. Encoded with delimiter: 64 bytes.
+
+Text lines share the stream. `HELLO\n` (Pi to 32U4) and
+`DEVICE:ROMI:robot:<name>:<uid as 8 hex digits>\n` (32U4 to Pi). A receiver
+collects bytes until 0x00 (a frame) or until `\n` when the collected bytes
+are exactly `HELLO` or start with `DEVICE:` (a text line). A valid encoded
+frame cannot begin with `H` or `D`: as a COBS code byte each would promise
+more bytes than the largest frame holds.
+
+### 14.2 Sequence and acknowledgement
+
+- The Pi numbers command frames 1 to 255, wrapping to 1. 0 means "nothing
+  accepted yet"; `HELLO` resets the 32U4 to 0.
+- The 32U4 processes a command frame whose `seq` differs from the last one
+  it processed, and ignores (but re-acknowledges) a repeat.
+- For every command except `JOG` the 32U4 sends an `ACK` frame at once,
+  echoing `seq` with a status code. The fast telemetry frame repeats the
+  last processed `seq` and status, so a lost `ACK` is recovered within one
+  telemetry period.
+- The Pi sends one reliable command at a time and resends it, with the same
+  `seq`, until acknowledged. A command that is rejected (for example
+  `QUEUE_FULL`) is retried with a new `seq`.
+- A segment's id is the `seq` of the frame that carried it.
+
+Status codes: 0 `OK`, 2 `QUEUE_FULL`, 3 `REST_TO_REST`, 4 `REVERSAL`,
+5 `ESTOPPED`, 6 `NOT_CONFIGURED`, 7 `UNKNOWN_TYPE`, 8 `BAD_ARGUMENT`.
+
+### 14.3 Commands, Pi to 32U4
+
+| Type | Name | Payload |
+|---|---|---|
+| 0x01 | `JOG` | `vl:i16 vr:i16 s:u32 time:u16 flags:u8` |
+| 0x02 | `SEG` | same layout; `flags` bit 0 set means replace, clear means chain |
+| 0x03 | `STOP` | none. Ramp to zero at the limit, clear the queue |
+| 0x04 | `ESTOP` | none. Zero output now, clear the queue, latch |
+| 0x05 | `ESTOP_CLEAR` | none |
+| 0x10 | `CONFIG` | `wheel_accel:u16 track_width:u32 count_len:u32 tlm_period:u8 timeout_margin:u8` |
+| 0x11 | `SET_IDENTITY` | `uid:u32 name_len:u8 name[0..16]` |
+| 0x12 | `SET_POSE` | `x:i32 y:i32 yaw:i32` |
+| 0x20 | `SET_LEDS` | `mask:u8 values:u8` |
+
+Units: velocities mm/s; `s`, `x`, `y` in 0.1 mm; `time` in ms; `yaw` in
+0.01 degree, counter-clockwise positive, not wrapped; `wheel_accel` in
+mm/s²; `track_width` in micrometres; `count_len` in nanometres of wheel
+travel per encoder count; `tlm_period` in ms; `timeout_margin` in percent of
+the advisory time.
+
+The 32U4 refuses motion (`NOT_CONFIGURED`) until it has a `CONFIG`.
+
+### 14.4 Reports, 32U4 to Pi
+
+| Type | Name | Payload |
+|---|---|---|
+| 0x80 | `ACK` | `status:u8`; `seq` echoes the command |
+| 0x81 | `TLM_FAST` | `t:u32 ack_seq:u8 ack_status:u8 seg_id:u8 queue:u8 flags:u16 enc_l:i32 enc_r:i32 vel_l:i16 vel_r:i16 ref_l:i16 ref_r:i16 yaw:i32 x:i32 y:i32 gyro[3]:i16 accel[3]:i16` (50 bytes) |
+| 0x82 | `TLM_SLOW` | `battery_mv:u16 buttons:u8 crc_errors:u16 rx_overruns:u16 i2c_errors:u16 loop_overruns:u16 impact_count:u8 impact_peak:i16 skid_count:u8 skid_peak:i16 uptime_s:u32` |
+| 0x83 | `SEG_DONE` | `seg_id:u8 reason:u8 flags:u8 time_diff:i16 overshoot:u16` |
+
+`t` is ms since boot. `enc` are raw accumulated counts. `vel` is measured
+and `ref` is the commanded reference, mm/s. Gyro and accelerometer are the
+sensor's raw counts; scale factors live on the Pi. Reports carry their own
+`seq` counter so the Pi can count lost frames.
+
+`flags` bits: 0 estop latched, 1 moving, 2 acceleration-limited, 3 motor
+saturated, 4 impact latched, 5 skid latched, 6 gyro calibrating,
+7 configured, 8 jog active, 9 IMU fault, 10 low battery. Impact and skid
+clear once a frame carrying them has been sent.
+
+`SEG_DONE` reasons: 0 done, 1 replaced, 2 timeout, 3 stopped, 4 estop,
+5 expired (jog). It is sent once and not acknowledged; if it is lost, the
+Pi infers completion from `seg_id` and `queue` in the fast frame and treats
+the reason as done.
+
+## 15. Simulation harness
+
+Hardware is not always on the bench, and most of this system can be proved
+without it. The harness runs the real firmware logic and the real Pi
+software against a simulated robot.
+
+### 15.1 Firmware is split so it can run on a host
+
+- **Firmware core**: portable C++ with no Arduino includes and no heap. It
+  holds everything in section 3.7's 32U4 list plus the frame codec,
+  discovery, telemetry and identity. It reaches hardware only through one
+  small hardware interface: set motor outputs, read encoder counts, read
+  raw IMU, read the clock, read and write each of two serial ports, read
+  and write EEPROM bytes, read battery and buttons, set LEDs.
+- **Arduino sketch**: the 32U4 implementation of that interface and the
+  main loop. This is the only part that cannot be tested without hardware,
+  and it is kept thin for that reason.
+- **Simulated robot (`romi_sim`)**: a host program linking the same core
+  with a simulated implementation of the interface.
+
+### 15.2 What the simulated robot models
+
+- Each motor: output to wheel speed with a time constant, a dead band,
+  battery-voltage scaling and a left/right mismatch.
+- Encoders quantised to whole counts.
+- Differential-drive motion with a ground-truth pose.
+- Gyro with bias and noise; accelerometer with gravity, linear
+  acceleration and tilt.
+- Battery voltage, buttons, EEPROM contents (kept in a file).
+- Two serial ports, presented as pseudo-terminals at configurable paths,
+  standing in for the USB port and the UART.
+
+Faults it can inject on request: corrupt or drop bytes on a link, close a
+link, stall a wheel, slip a wheel, push or hit the robot, sag the battery,
+fail the IMU, and delay or hang the control loop.
+
+It has two ways of running:
+
+- **Stepped**, in virtual time, inside unit tests of the firmware core. No
+  serial ports, no waiting; fully repeatable.
+- **Real time**, as a process with pseudo-terminals, a control channel for
+  injecting faults and a ground-truth feed. `romi_base` connects to it
+  exactly as it would to the 32U4.
+
+### 15.3 The Pi side in simulation
+
+The Pi's hardware, from the software's point of view, is two serial devices
+and a camera. In simulation the serial devices are the simulated robot's
+pseudo-terminals and the camera is a synthetic image source (a test pattern,
+or a top-down drawing of the simulated robot's true pose). Everything else,
+ROS 2 Kilted on Ubuntu 24.04, runs unchanged in a container. On an Apple
+Silicon Mac the container is arm64, the same architecture as the Pi.
+
+One command brings up the whole simulated robot: simulated 32U4,
+`romi_base`, the WPILib bridge and the web gateway, with the web page
+reachable from the host's browser.
+
+### 15.4 What simulation retires, and what it does not
+
+- Verification task 3 (firmware size) is checked without hardware by
+  compiling the sketch for the 32U4 in a container and reading the reported
+  flash and RAM use.
+- Verification task 1 (RobotPy on the Pi) is mostly retired by running it
+  in an arm64 Ubuntu 24.04 container. The Pi itself still needs one run.
+- Verification task 2 (the IMU on a shared bus) needs the bench.
+- Motor constants, control gains, bump thresholds and the UART wiring need
+  the bench. Gains tuned in simulation are starting points only.
+
+## 16. Test levels
+
+1. Codec: shared test vectors, C++ and Python must agree byte for byte.
+2. Firmware core, stepped: segment timing and distance, every rule of 5.5,
+   expiry, estop, discovery on both ports, telemetry content.
+3. Pi logic without ROS: planner output against closed-form expectations;
+   link client against the real-time simulated robot, including injected
+   corruption and loss.
+4. ROS: `romi_base` against the simulated robot in the container; claim
+   and lease behaviour.
+5. End to end: each use case that does not need hardware, driven through
+   its real entry point (ROS client, HTTP/WebSocket, WPILib program, web
+   page) and judged against the simulated robot's ground truth.
