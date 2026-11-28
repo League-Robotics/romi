@@ -11,10 +11,11 @@
     },
     {
       "ticket_id": "003",
-      "state": "in_progress",
+      "state": "cleaned_up",
       "path": "/Users/eric/proj/robot-projects/worktree-001-003",
       "branch": "ticket/001-003-firmware-core-motion-engine",
-      "created_at": "2026-11-28T02:21:51.149763+00:00"
+      "created_at": "2026-11-28T02:21:51.149763+00:00",
+      "merged_at": "2026-11-28T02:32:47.207524+00:00"
     },
     {
       "ticket_id": "004",
@@ -84,6 +85,13 @@
       "path": "/Users/eric/proj/robot-projects/worktree-001-014",
       "branch": "ticket/001-014-http-websocket-web-gateway",
       "created_at": "2026-11-28T02:24:44.439183+00:00"
+    },
+    {
+      "ticket_id": "012",
+      "state": "in_progress",
+      "path": "/Users/eric/proj/robot-projects/worktree-001-012",
+      "branch": "ticket/001-012-romi-base-ros-node-claim-and-telemetry-r",
+      "created_at": "2026-11-28T02:29:10.555157+00:00"
     }
   ]
 }
