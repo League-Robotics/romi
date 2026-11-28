@@ -1,10 +1,15 @@
 ---
-id: "012"
-title: "romi_base ROS node, claim and telemetry republish"
-status: open
-use-cases: [SUC-003, SUC-004]
-depends-on: ["001", "006", "007"]
-github-issue: ""
+id: '012'
+title: romi_base ROS node, claim and telemetry republish
+status: in-progress
+use-cases:
+- SUC-003
+- SUC-004
+depends-on:
+- '001'
+- '006'
+- '007'
+github-issue: ''
 issue: romi-base-ros-node.md
 completes_issue: false
 ---

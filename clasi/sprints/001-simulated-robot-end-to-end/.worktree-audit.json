@@ -33,10 +33,11 @@
     },
     {
       "ticket_id": "006",
-      "state": "in_progress",
+      "state": "cleaned_up",
       "path": "/Users/eric/proj/robot-projects/worktree-001-006",
       "branch": "ticket/001-006-motion-planner-pure-python",
-      "created_at": "2026-11-28T02:21:51.529119+00:00"
+      "created_at": "2026-11-28T02:21:51.529119+00:00",
+      "merged_at": "2026-11-28T02:28:50.199294+00:00"
     },
     {
       "ticket_id": "007",
