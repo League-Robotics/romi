@@ -40,10 +40,11 @@
     },
     {
       "ticket_id": "007",
-      "state": "in_progress",
+      "state": "cleaned_up",
       "path": "/Users/eric/proj/robot-projects/worktree-001-007",
       "branch": "ticket/001-007-link-client-and-provisioning-cli-pure-py",
-      "created_at": "2026-11-28T02:21:51.644358+00:00"
+      "created_at": "2026-11-28T02:21:51.644358+00:00",
+      "merged_at": "2026-11-28T02:27:13.603356+00:00"
     },
     {
       "ticket_id": "008",
