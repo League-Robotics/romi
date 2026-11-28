@@ -1,10 +1,14 @@
 ---
-id: "019"
-title: "Tune the wheel control loops: no overshoot, no swing-back"
-status: open
-use-cases: [SUC-001, SUC-003]
-depends-on: ["003", "018"]
-github-issue: ""
+id: 019
+title: 'Tune the wheel control loops: no overshoot, no swing-back'
+status: in-progress
+use-cases:
+- SUC-001
+- SUC-003
+depends-on:
+- '003'
+- 018
+github-issue: ''
 issue: tune-wheel-control-to-remove-overshoot.md
 completes_issue: true
 ---
