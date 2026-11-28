@@ -61,10 +61,11 @@
     },
     {
       "ticket_id": "010",
-      "state": "in_progress",
+      "state": "cleaned_up",
       "path": "/Users/eric/proj/robot-projects/worktree-001-010",
       "branch": "ticket/001-010-arduino-sketch-hal-and-containerized-avr",
-      "created_at": "2026-11-28T02:21:52.015130+00:00"
+      "created_at": "2026-11-28T02:21:52.015130+00:00",
+      "merged_at": "2026-11-28T02:25:31.967255+00:00"
     },
     {
       "ticket_id": "013",
@@ -72,6 +73,13 @@
       "path": "/Users/eric/proj/robot-projects/worktree-001-013",
       "branch": "ticket/001-013-wpilib-bridge-and-robotpy-container-proo",
       "created_at": "2026-11-28T02:23:49.512059+00:00"
+    },
+    {
+      "ticket_id": "014",
+      "state": "in_progress",
+      "path": "/Users/eric/proj/robot-projects/worktree-001-014",
+      "branch": "ticket/001-014-http-websocket-web-gateway",
+      "created_at": "2026-11-28T02:24:44.439183+00:00"
     }
   ]
 }
