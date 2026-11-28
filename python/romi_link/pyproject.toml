@@ -5,6 +5,9 @@ description = "Link client between romi_base and the Romi 32U4"
 requires-python = ">=3.10"
 dependencies = ["romi_proto", "pyserial"]
 
+[project.scripts]
+romi-provision = "romi_link.provision:main"
+
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"
