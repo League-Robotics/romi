@@ -9,6 +9,7 @@
 # image romi-avr (override with ROMI_AVR_IMAGE; built on first use).
 # Core sources are whatever firmware/core contains now: re-run this after the
 # core changes (ticket 011 requires it to pass on the integrated core).
+# Extra compiler flags for experiments: ROMI_AVR_EXTRA_FLAGS='-mcall-prologues'.
 # Exit: 0 ok, 1 over budget, 2 build/usage error, 77 no docker.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -30,15 +31,17 @@ mkdir -p "$S/src"
 cp "$ROOT"/firmware/arduino/romi_fw/romi_fw.ino "$S/"
 cp "$ROOT"/firmware/arduino/hal_romi32u4.h "$ROOT"/firmware/arduino/hal_romi32u4.cpp "$S/"
 cp -R "$ROOT"/firmware/core/include "$S/src/include"
-# The core's own files, minus the host-only contract_check.cpp (no code).
+# The core's own files (sources AND private headers: link/, motion/ headers are
+# included as "motion/profile.h" etc., so src/core is on the include path),
+# minus the host-only contract_check.cpp (no code).
 mkdir -p "$S/src/core"
-(cd "$ROOT/firmware/core/src" && find . -name '*.cpp' ! -name contract_check.cpp -print0 \
-   | while IFS= read -r -d '' f; do mkdir -p "$S/src/core/$(dirname "$f")"; cp "$f" "$S/src/core/$f"; done)
+cp -R "$ROOT"/firmware/core/src/. "$S/src/core/"
+rm -f "$S/src/core/contract_check.cpp"
 cp "$ROOT/firmware/arduino/size_budget.json" "$OUT/"
 
-docker run --rm -v "$OUT":/out -w /out/stage "$IMAGE" bash -euc '
+docker run --rm -e ROMI_AVR_EXTRA_FLAGS -v "$OUT":/out -w /out/stage "$IMAGE" bash -euc '
   arduino-cli compile --fqbn pololu-a-star:avr:a-star32U4 \
-    --build-property "compiler.cpp.extra_flags=-I/out/stage/romi_fw/src/include -fno-rtti -fno-exceptions -std=gnu++11 -Wall" \
+    --build-property "compiler.cpp.extra_flags=-I/out/stage/romi_fw/src/include -I/out/stage/romi_fw/src/core -fno-rtti -fno-exceptions -std=gnu++11 -Wall ${ROMI_AVR_EXTRA_FLAGS:-}" \
     --build-path /out/build --output-dir /out/bin romi_fw
   AVRSIZE=$(ls /root/.arduino15/packages/arduino/tools/avr-gcc/*/bin/avr-size | head -1)
   "$AVRSIZE" -A /out/bin/romi_fw.ino.elf > /out/avr-size.txt

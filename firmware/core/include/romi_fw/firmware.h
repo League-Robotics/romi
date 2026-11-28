@@ -1,20 +1,19 @@
 // romi_fw/firmware.h -- the facade: the whole firmware core behind two calls.
 //
 // CONTRACT FILE (sprint 001, ticket 001). The PUBLIC API below is frozen.
-// Ticket 011 owns firmware.cpp and may change kStorageBytes if the integrated
-// objects need more room (that is not an API change).
+// Ticket 011 owns firmware.cpp and sized kStorageBytes for the integrated
+// objects (that is not an API change).
 //
 //   Firmware fw(hal);   // Hal outlives the Firmware
 //   fw.begin();         // once: announce on both ports, start calibration
 //   for (;;) fw.step(); // one polling iteration; never blocks
 //
 // The Arduino sketch (ticket 010) and the simulated robot (ticket 005) call
-// only these. Until ticket 011 the implementation in src/firmware.cpp is a
-// STUB that does nothing, so the sim and the AVR size check can link early.
+// only these. src/firmware.cpp (ticket 011) wires codec + MotionCore + LinkCore.
 //
-// No heap. The sub-module objects (motion, link, two stream parsers, per-port
-// output buffers) live in `storage_`, constructed in place by firmware.cpp
-// (ticket 011 adds the static_assert that they fit).
+// No heap. The sub-module objects (motion, link, two stream parsers, one shared
+// tx scratch buffer) live in `storage_`, constructed in place by firmware.cpp,
+// which static_asserts that they fit.
 //
 // Portable C++11, no Arduino includes, -fno-exceptions -fno-rtti.
 #ifndef ROMI_FW_FIRMWARE_H
@@ -30,7 +29,13 @@ namespace romi_fw {
 class Firmware {
  public:
   // Bytes reserved for the implementation object (see firmware.cpp).
-  static const size_t kStorageBytes = 1536;
+  // Sized for the objects in firmware.cpp (a static_assert there checks it).
+  // The 8-bit AVR has 2-byte pointers and smaller objects than a 64-bit host.
+#if defined(__AVR__)
+  static const size_t kStorageBytes = 700;   // measured: 680 fails, 700 fits
+#else
+  static const size_t kStorageBytes = 1024;
+#endif
 
   explicit Firmware(Hal& hal);
   ~Firmware();

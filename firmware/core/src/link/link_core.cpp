@@ -268,8 +268,12 @@ void LinkCore::detect(const MotionState& st) {
     int32_t wheel_mdps = mul1000_div(dv * 57296, static_cast<int32_t>(
                                          st.track_width));
     int32_t diff = abs32(gyro_mdps - wheel_mdps);
-    bool sk = diff > kSkidThresholdMdps;
-    if (sk) {
+    // Hysteresis: once in a skid, stay in it until the disagreement falls
+    // below half the threshold, so a rate that hovers around the threshold
+    // is one event, not many (ticket 011).
+    bool sk = skid_above_ ? diff > kSkidThresholdMdps / 2
+                          : diff > kSkidThresholdMdps;
+    if (diff > kSkidThresholdMdps) {
       if (!skid_above_) {
         ++skid_count_;
         if (!skid_latched_) skid_peak_ = 0;

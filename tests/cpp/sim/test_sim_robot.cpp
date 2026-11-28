@@ -38,7 +38,7 @@ std::string temp_path(const char* tag) {
 }
 }  // namespace
 
-TEST_CASE("sim robot: the default Firmware stub runs") {
+TEST_CASE("sim robot: the default Firmware runs") {
   SimRobot robot;
   robot.start();
   robot.run_for(0.1);
@@ -130,6 +130,8 @@ TEST_CASE("sim robot: serial_write never blocks when nobody reads") {
   SimConfig cfg;
   cfg.serial_buffer = 100;
   SimRobot robot(cfg);
+  ConstantDrive quiet(0, 0);  // the real firmware would announce at boot
+  robot.set_program(&quiet);
   robot.start();
   uint8_t data[300] = {0};
   CHECK(robot.serial_write(Port::Usb, data, 300) == 100);  // room for 100

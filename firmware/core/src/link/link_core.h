@@ -40,7 +40,8 @@ class LinkCore : public LinkLayer {
   static const uint8_t kDefaultTlmPeriodMs = 20;
   static const uint32_t kSlowPeriodUs = 1000000UL;
   static const int16_t kImpactBaseCounts = 9836;       // ~0.6 g
-  static const int32_t kSkidThresholdMdps = 40000;     // 40 deg/s
+  static const int32_t kSkidThresholdMdps = 60000;     // 60 deg/s (ticket 011: 40 gave a
+                                                       // false skid when a pivot stops)
   static const uint16_t kLowBatteryMv = 6000;
 
   LinkCore(Hal& hal, MotionEngine& motion, LinkOutput& out);
