@@ -46,6 +46,22 @@ def test_a_move_completes_over_a_lossy_link(rig, rate):
     assert rig.link.status.lost_frames > 0            # the loss really happened
 
 
+def test_repeated_moves_never_finish_early_over_a_corrupted_link(rig):
+    """Ticket 006 reopened: a SEG waiting for its resent ACK is not a finished one.
+    Every goal must report DONE only after the robot really covered the distance."""
+    rig.sim.inject_corrupt("usb", "both", 0.003)
+    for _ in range(6):
+        t0 = rig.sim.state()
+        n = len(rig.finished)
+        rig.submit(MoveX(distance_mm=300, rotation_rad=0, cruise_mm_s=200, timeout_ms=20000))
+        rig.wait_for(lambda: len(rig.finished) > n, 40, "move to finish")
+        assert rig.finished[n][0] is Reason.DONE
+        end = rig.sim.state()
+        assert (end["x"] - t0["x"]) * MM > 270     # not finished while still on the way
+        wait_truth_rest(rig.sim)
+    rig.sim.faults_clear()
+
+
 def test_a_chain_completes_over_a_lossy_link(rig):
     t0 = rig.sim.state()
     rig.sim.inject_corrupt("usb", "both", 0.004)

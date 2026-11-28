@@ -142,8 +142,76 @@ def run(planner, robot, max_s=60.0, hook=None):
             st = robot.send(cmd)
             if st != Status.OK:
                 planner.on_rejected(cmd, int(st))
+            elif isinstance(cmd, Seg):
+                planner.on_acked(cmd)
         if hook:
             hook(robot, planner)
         if out.finished is not None:
             return out.finished, out.message, sent
     return None, "no finish", sent
+
+
+def run_lossy_link(planner, robot, *, latency=0, ack_delay=0, drop_done=(), infer_after=None,
+                   max_s=60.0):
+    """Like ``run`` but with the link's behaviour under corruption: the link
+    client sends ONE reliable command at a time; a command reaches the robot
+    ``latency`` telemetry frames after it was handed over (resends) and its ACK
+    reaches the planner ``ack_delay`` frames after that. ``drop_done`` is a set
+    of SEG_DONE ordinals (0-based) that are lost; with ``infer_after`` frames
+    the client then synthesises an inferred report, otherwise nothing arrives.
+    Returns (reason, message, robot)."""
+    link = deque()            # commands waiting for the link
+    state = {"cmd": None, "deliver": 0, "ack": 0, "delivered": False, "st": None}
+    late = []                 # [frames_left, SegDone]
+    n_done = 0
+    frame = 0
+    while robot.t < max_s:
+        for _ in range(10):
+            robot.step()
+        frame += 1
+        for d in robot.done_reports:
+            if n_done in drop_done:
+                if infer_after is not None:
+                    late.append([infer_after, SegDoneReport(
+                        rx_time=robot.t, seg_id=0, reason=SegReason.DONE, flags=0,
+                        time_diff_ms=0, overshoot=0, inferred=True)])
+            else:
+                planner.on_seg_done(d)
+            n_done += 1
+        robot.done_reports.clear()
+        for item in list(late):
+            item[0] -= 1
+            if item[0] <= 0:
+                late.remove(item)
+                planner.on_seg_done(item[1])
+        # the single reliable slot of the link client
+        c = state["cmd"]
+        if c is None and link:
+            state.update(cmd=link.popleft(), deliver=latency, ack=ack_delay,
+                         delivered=False, st=None)
+            c = state["cmd"]
+        if c is not None:
+            if not state["delivered"]:
+                if state["deliver"] <= 0:
+                    state["st"] = robot.send(c)
+                    state["delivered"] = True
+                else:
+                    state["deliver"] -= 1
+            if state["delivered"]:
+                if state["ack"] <= 0:
+                    if state["st"] != Status.OK:
+                        planner.on_rejected(c, int(state["st"]))
+                    elif isinstance(c, Seg):
+                        planner.on_acked(c)
+                    state["cmd"] = None
+                else:
+                    state["ack"] -= 1
+        out = planner.update(robot.telemetry(), robot.t)
+        for cmd in out.commands:
+            if isinstance(cmd, (Stop, Estop, Jog)):
+                robot.send(cmd)
+            else:
+                link.append(cmd)
+        if out.finished is not None:
+            return out.finished, out.message, robot
+    return None, "no finish", robot

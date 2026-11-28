@@ -34,14 +34,6 @@ def test_corrupted_link_still_gets_there(claimed):
     wait_for(lambda: r.status.last.lost_frames > 0, 10, "status.lost_frames to count")
 
 
-@pytest.mark.xfail(strict=False, reason=(
-    "DEFECT (python/romi_planner, planner.py _resync / spec 14 acks): under heavier "
-    "corruption (0.3% of bytes) a SEG still waiting for its ACK/resend is taken for "
-    "one whose SEG_DONE was lost (fast frame queue < in-flight for 3 frames, 60 ms), "
-    "so the goal is finished DONE early and the robot travels only part of the "
-    "distance; a retransmitted segment can also overrun into a TIMEOUT. Needs the "
-    "planner to know which segments the 32U4 has acknowledged. Reported to the team "
-    "lead; owned by ticket 015's scope, not fixed here."))
 def test_heavily_corrupted_link_moves_exactly(claimed):
     r = claimed
     r.sim.inject_corrupt("usb", "both", 0.003)
@@ -126,13 +118,6 @@ def test_stalled_wheel_ends_in_timeout_when_the_deadline_passes(claimed):
     assert r.result(gh, 30)[1].reason == DONE
 
 
-@pytest.mark.xfail(strict=False, reason=(
-    "DEFECT (firmware segments are clocked, spec 5.2/5.4, and the planner ignores the "
-    "SEG_DONE SATURATED flag): with a stalled wheel every segment still ends DONE on "
-    "its own clock, flags=SATURATED, so the goal succeeds after its nominal time with "
-    "distance 0 instead of ending in TIMEOUT. The advisory-time timeout never fires. "
-    "Needs firmware or planner policy (use SATURATED / odometry shortfall). Reported "
-    "to the team lead."))
 def test_stalled_wheel_times_out_with_the_default_deadline(claimed):
     r = claimed
     r.sim.inject_stall("both", True)

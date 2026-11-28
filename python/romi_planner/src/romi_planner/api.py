@@ -19,7 +19,8 @@ Usage by ``romi_base``::
     out = planner.update(fast_telemetry, now)  # on every TLM_FAST
     for cmd in out.commands:                   # Jog, Seg, Stop, Estop
         fut = link.send_seg(cmd) ...           # on a non-OK Ack call
-                                               # planner.on_rejected(cmd, status)
+                                               # planner.on_rejected(cmd, status);
+                                               # on an OK Ack call planner.on_acked(cmd)
     link.on_seg_done -> planner.on_seg_done(done)
     if out.finished is not None: complete the action with out.finished
 
@@ -172,6 +173,11 @@ class Planner(Protocol):
 
     def on_seg_done(self, done: SegDone) -> None:
         """A SEG_DONE report (or an inferred one) arrived."""
+
+    def on_acked(self, command: Command) -> None:
+        """The 32U4 acknowledged ``command`` (a Seg) with OK, so it is in the
+        robot's queue. Additive (ticket 006 reopened): until this call the
+        planner never treats the segment as finished by queue-depth inference."""
 
     def on_rejected(self, command: Command, status: int) -> None:
         """The 32U4 rejected ``command`` with a non-OK Status (for example
