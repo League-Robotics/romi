@@ -1,0 +1,27 @@
+
+The following exception was never retrieved: cannot use Destroyable because destruction was requested
+---
+Finished <<< romi_base [13.6s]
+
+Summary: 4 packages finished [13.7s]
+  3 packages had stderr output: romi_base romi_web_gateway romi_wpilib_bridge
+  1 package had test failures: romi_web_gateway
+build/romi_web_gateway/pytest.xml: 55 tests, 0 errors, 2 failures, 0 skipped
+- romi_web_gateway.ros.romi_web_gateway.test.integration.test_ros_gateway test_jog_publishes_drive_with_gateway_token
+  <<< failure message
+    AssertionError: assert 2 == 1
+     +  where 2 = <built-in method count of list object at 0xffff95beda40>('claim')
+     +    where <built-in method count of list object at 0xffff95beda40> = ['claim', 'claim'].count
+     +      where ['claim', 'claim'] = <ros.romi_web_gateway.test.integration.test_ros_gateway.FakeBase object at 0xffff95fb4ce0>.calls
+  >>>
+- romi_web_gateway.ros.romi_web_gateway.test.integration.test_ros_gateway test_silence_stops_and_releases
+  <<< failure message
+    assert False
+  >>>
+
+Summary: 119 tests, 0 errors, 2 failures, 0 skipped
+
+passed: 0  skipped: 0  failed: 1
+  FAILED  scripts/tests.d/50-ros.sh
+
+[exited with code 0]
