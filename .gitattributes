@@ -1,0 +1,2 @@
+# dotconfig — sops files must keep LF line endings (Windows checkouts)
+config/** text eol=lf

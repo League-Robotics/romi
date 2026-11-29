@@ -21,3 +21,5 @@ __pycache__/
 # Local env / secrets
 .env
 .env.*
+# dotconfig — assembled env files contain decrypted secrets
+!.env.example
