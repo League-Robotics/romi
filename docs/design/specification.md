@@ -71,6 +71,13 @@ it opens bus 1; the SD-card image must not probe or use it.
 **UNVERIFIED**: the 32U4 reads the IMU reliably while the Pi is attached and
 silent. This is an early bench task.
 
+The sketch reads the IMU through a small hand-written polled TWI master, not
+the Arduino `Wire` library (dropping `Wire` saved about 2 KB of flash and
+216 bytes of RAM, which the firmware needed to fit; 15.4). Every wait in it
+is bounded at about 2 ms, so a dead bus sets the IMU-fault flag and the yaw
+loop falls back to the encoders; it cannot stall the control loop. The TWI
+master is **UNVERIFIED** on hardware, like the rest of this item.
+
 Consequence: any other sensor on that bus is read by the 32U4 and forwarded,
 since the Pi is no longer master there.
 
@@ -116,8 +123,13 @@ Discovery uses the radio-robot-lib device announcement
   one that answers with a `DEVICE:` line, preferring USB if both answer. It
   logs the chosen link and the announced name.
 - The device name and a made-up random UID are stored in the 32U4's EEPROM,
-  written once per robot by a provisioning command. **OPEN**: which tool
-  sends that command, given that only `romi_base` talks to the 32U4.
+  written once per robot by a provisioning command (`SET_IDENTITY`). The
+  tool is `romi-provision` (`python/romi_link`), a command-line program that
+  opens the serial port itself, so `romi_base` must be stopped while it runs
+  (only one process can talk to the 32U4). It sends `SET_IDENTITY`, then
+  re-reads the `DEVICE:` line on a fresh connection and fails unless the
+  stored name and UID match. Proven in simulation across a power cycle of the
+  simulated 32U4 on the same EEPROM file. (Settled in sprint 001.)
 
 ### 3.6 Wire protocol
 
@@ -139,9 +151,10 @@ concepts and vocabulary still come from the radio-robot-lib wiki.
 - **Tooling.** The stream is not readable in a terminal, so the project
   needs a small decoder for logging and debugging.
 
-**UNVERIFIED**: that the firmware (I2C master, two serial ports, control
-loops, IMU fusion, pose estimate, segment queue, frame codec and EEPROM
-identity) fits the 32U4. This is an early task.
+The firmware (I2C master, two serial ports, control loops, IMU fusion, pose
+estimate, segment queue, frame codec and EEPROM identity) fits the 32U4,
+checked by compiling the sketch for it (numbers in 15.4). Reaching that
+needed a fixed-point motion engine and the size trims listed in 15.4.
 
 ### 3.7 What runs where
 
@@ -177,24 +190,119 @@ wire format.
 ### 3.8 WPILib
 
 A Python WPILib (RobotPy) program runs on the Pi in simulation mode and
-speaks the HALSim WebSocket protocol on localhost. A bridge node translates
-that to `romi_base`'s ROS interface. Because the link is a WebSocket, the
-same robot program can also run on a laptop.
+speaks the HALSim WebSocket protocol. A bridge node (`romi_wpilib_bridge`)
+hosts the WebSocket server and translates to `romi_base`'s ROS interface.
+Because the link is a WebSocket, the same robot program can also run on a
+laptop.
 
 WPILib commands each motor directly and reads raw encoder counts, so
-`romi_base` needs wheel-level interfaces as well as body-level ones.
+`romi_base` needs wheel-level interfaces as well as body-level ones
+(`/romi/wheel_cmd`, `/romi/encoders`).
 
-**UNVERIFIED**: that RobotPy and its HALSim WebSocket extension install and
-run on the Pi's arm64 Ubuntu 24.04. Prove this early.
+**RobotPy runs on arm64 Ubuntu 24.04 (proven in a container; the Pi itself
+still needs one run, 15.4).** Working versions: Ubuntu 24.04.5, aarch64,
+Python 3.12.3; `robotpy`, `wpilib`, `robotpy-halsim-ws` and `robotpy-romi`
+all 2026.2.2 (`docker/robotpy`). Findings that are not in the RobotPy
+documentation:
 
-**OPEN**, raised during drafting:
+1. `libatomic1` must be installed (apt); without it `import wpilib` fails with
+   `libatomic.so.1: cannot open shared object file`.
+2. aarch64 wheels exist; no compiler is needed.
+3. The run command is `robotpy sim --nogui --ws-client` in the directory of
+   `robot.py` (the class must be called `MyRobot`). Without `--ws-client` it
+   loads the GUI extension. `wpilib.run()` and `python robot.py sim` no
+   longer work.
+4. The extension is configured by the environment variables `HALSIMWS_HOST`,
+   `HALSIMWS_PORT` (3300) and `HALSIMWS_URI` (`/wpilibws`).
+5. **`HALSIMWS_HOST` must be an IP address.** A host name (even one that
+   resolves in the same container) makes the client print `Connection Attempt
+   N` forever.
+6. The client reconnects by itself, so start order does not matter.
+7. Importing the program and starting the HAL takes about 2 s.
 
-- WPILib motor outputs are normalised from -1 to 1, while the 32U4 closes the
-  loop on wheel speed. The mapping is not defined. It probably needs a
-  maximum wheel speed, and today's `max_wheel_speed` is an unmeasured
-  placeholder.
-- A WPILib motor output holds until changed, but a jog expires. The bridge
-  would have to resend continuously while the program is enabled.
+**HALSim frames.** One JSON object per text frame, `{"type", "device",
+"data"}`; keys starting with `<` are sent by the program, `>` to it, `<>` both
+ways. On connect the program dumps the state of every channel with `<init:
+false`; only channels with `<init: true` are in use and the bridge ignores the
+rest. `Encoder.reset()` sends no frame in simulation, so counts reported to
+the program are relative to the moment it registered the encoder; a program
+that wants a zero point keeps its own offset. Reading a missing joystick axis
+raises in the program, so a program checks `getAxisCount()` first. The
+bridge sends driver-station state as `DriverStation` frames with `>new_data:
+true`, which the program needs to see a change.
+
+**Decisions.**
+
+- **Motor output to wheel speed.** A PWM output in -1..1 (clamped) becomes a
+  fraction of the parameter `max_wheel_speed` (m/s, default 0.5, an
+  unmeasured placeholder): `wheel_cmd = output * max_wheel_speed`. Open loop
+  in the program's eyes, closed loop on the 32U4.
+- **Right motor polarity.** Standard Romi programs call `setInverted(True)` on
+  the right motor because the upstream firmware writes the output raw. To run
+  them unchanged the bridge negates PWM 1 by default (`right_motor_inverted`).
+  Encoder counts are not negated.
+- **Resend.** A motor output holds until changed; a jog expires. While the
+  program is enabled the bridge resends the mapped speeds as `WheelCommand` at
+  `resend_hz` (20 Hz) with `expiry_ms` three periods (150 ms), so if the bridge
+  dies the 32U4 stops by itself within 150 ms.
+- **Enabled.** The bridge is the driver station. It reports `>enabled: true`
+  only while a program is connected, the claim is held, `romi_base` reports
+  the link connected, there is no estop and the operator has not disabled it
+  (service `/romi_wpilib_bridge/enable`, `std_srvs/SetBool`; parameter
+  `auto_enable`). The mode is teleop unless the parameters `autonomous` or
+  `test` are set.
+- **Stop.** A `/romi/stop` call and a zero `WheelCommand` are sent when enabled
+  turns false for any reason, when the program disconnects (clean close or
+  process kill) and when it goes silent. Silence is detected with WebSocket
+  ping/pong (parameter `heartbeat_s`, default 1 s; a pong more than half that
+  late drops the program), because HALSim programs only send frames on change.
+  The 1 s default is tight on a loaded machine; the simulation compose file
+  uses 3 s. Motor outputs are cleared on disable: a program must write its
+  motors again after a re-enable. `/romi/stop` is only called while the bridge
+  holds the claim.
+- **Claim.** On program connect the bridge claims the robot (owner `wpilib`,
+  lease 3 s), renews at a third of the lease and releases on disconnect. A
+  refusal reports the program disabled and is retried every second. A
+  renewal failure disables the program the same way.
+- **Single program.** A second concurrent connection is refused (HTTP 409).
+- **Listen address.** Parameters `host` (default `0.0.0.0`) and `port` (3300),
+  path `/wpilibws`; use `host:=127.0.0.1` to restrict to the Pi. The claim
+  protocol, not the listen address, is the safety mechanism.
+- **Sensors.** Gyro rates in deg/s with Y and Z negated, angle integrated by
+  the bridge from the rate (zero for each program); accelerometer X negated,
+  in g. Encoder channel pairs 4/5 and 5/4 are the left wheel, 6/7 and 7/6 the
+  right; a swapped pair or `setReverseDirection` negates the count. The
+  encoder period is computed from count deltas and reported as max-float
+  after 0.25 s without movement.
+
+| HALSim channel | Direction | Romi side |
+|---|---|---|
+| `PWM` 0 (left), 1 (right): `<speed` | program to bridge | `/romi/wheel_cmd` |
+| `Encoder` on DIO 4/5 (left), 6/7 (right): `>count`, `>period` | both | `/romi/encoders` |
+| `Gyro` `RomiGyro`: `>rate_*`, `>angle_*` | to program | `/romi/imu` angular velocity |
+| `Accel` `BuiltInAccel`: `>x`, `>y`, `>z` | to program | `/romi/imu` linear acceleration |
+| `DIO` 0, 1, 2 as inputs (buttons A, B, C) | to program | `/romi/buttons` |
+| `DIO` 3 (yellow), 2 (red), 1 (green) as outputs | program to bridge | `/romi/leds` |
+| `DriverStation`: `>enabled`, `>autonomous`, `>test`, `>estop`, `>ds`, `>fms`, `>new_data` | to program | claim and `/romi/status` |
+| `Joystick` 0: `>axes`, `>buttons`, `>povs` | to program | `/romi/joy` |
+
+Not mapped: analog inputs and outputs, servo and external IO pins, `Relay`,
+`Solenoid`, `AddressableLED`, battery and RoboRIO power fields, `Encoder`
+reset. The upstream sources of each channel are in
+`reference/wpilib-ws-robot-romi/` (3.9); only ideas were taken from them.
+
+Bridge parameters: `host` 0.0.0.0, `port` 3300, `uri` /wpilibws,
+`max_wheel_speed` 0.5, `resend_hz` 20, `expiry_factor` 3,
+`right_motor_inverted` true, `claim_lease_s` 3, `owner` wpilib,
+`heartbeat_s` 1, `auto_enable` true, `autonomous` false, `test` false.
+
+**KNOWN DEFECT** (found by the end-to-end test of UC-017, not yet fixed): the
+bridge sends the `Joystick` frame but the program only sees new joystick data
+after a `DriverStation` frame with `>new_data: true`, and the bridge's change
+filter sends that frame only once, so a program's `getRawAxis` stays at 0.
+The fix is to send `DriverStation {">new_data": true}` after every changed
+`Joystick` frame; with that change the end-to-end test passes (verified, then
+reverted: the bridge is outside the ticket that found it).
 
 ### 3.9 The upstream WPILib Romi repository
 
@@ -331,7 +439,26 @@ start.
 - The 32U4 reports the difference between the advisory time and its own
   computed duration in telemetry.
 - The advisory time plus a margin is the timeout backstop. A segment that
-  has not finished by then ends with reason `timeout`.
+  has not finished by then ends with reason `timeout`. An advisory time of 0
+  is not "no timeout": the backstop then uses the planned duration of the
+  segment, so no segment is unbounded.
+- **A segment is done when it has landed, not when its clock ends.** When
+  the reference finishes, the loop keeps working until the measured travel of
+  both wheels is within 3 mm of the commanded distance (20 encoder counts),
+  for a segment that ends at rest. A segment that ends moving (the next one
+  follows) hands over once the following error is within 30 mm (normal lag is
+  a few mm); beyond that it waits. A blocked robot therefore ends the
+  segment with `timeout`, not `done`. The backstop is the advisory time plus
+  margin, plus a further 0.5 s once the reference has finished (the position
+  loop needs about 0.43 s to bring 30 mm to 1 mm). 3 mm is the tolerance
+  because 1 mm failed on arcs in the simulator: the yaw loop's differential
+  shift (gyro against encoder heading, about 1.2 mm per wheel per degree)
+  never settles to zero.
+- After `timeout` the queue is cleared (no events for the dropped segments,
+  as with `STOP`), the position error is forgotten, the robot ramps to rest
+  and holds no position until the next `JOG` or `SEG`, so it does not lurch
+  when the block clears. Wheel slip (the encoders turn, the robot does not
+  move) still ends `done`; only the IMU or the Pi can notice that.
 - A full straight trapezoid is three segments: accelerate, cruise, decelerate
   to zero. Segments are sent far less often than the control loop runs.
 
@@ -351,8 +478,9 @@ start.
    The Pi's planner arranges this; the 32U4 only rejects violations.
 5. **Empty queue at non-zero velocity** is a normal case. The 32U4
    immediately inserts and runs a segment that ramps to zero.
-6. **Full queue.** The queue is small (4 to 8 segments, **PROVISIONAL**). A
-   full queue rejects the command.
+6. **Full queue.** The queue is small: 4 segments including the one in
+   progress (settled; `romi_base` takes the depth from the firmware). A full
+   queue rejects the command.
 
 The 32U4 does not otherwise check limits; it trusts what the Pi sends.
 
@@ -391,7 +519,7 @@ Commands:
 | `/romi/stop`, `/romi/estop`, `/romi/estop_clear` | service `std_srvs/Trigger` | stop, emergency stop, clear the latch. Accepted from anyone, claimed or not (safety). |
 | `/romi/set_pose` | service `romi_interfaces/SetPose` | overwrite the 32U4 pose estimate |
 | `/romi/leds` | `romi_interfaces/Leds` (`mask`, `values`) | the three LEDs; no claim needed |
-| `/romi/play` | `std_msgs/String` | buzzer notes (unchanged from the I2C design) |
+| `/romi/play` | `std_msgs/String` | buzzer notes. **UNSUPPORTED**: the wire format (section 14) has no buzzer command; `romi_base` logs the message once and ignores it. The buzzer and pushbutton library code was dropped from the 32U4 build to fit flash (15.4). |
 | `/romi/joy` | `sensor_msgs/Joy` | gamepad pass-through: the gateway publishes it, the WPILib bridge consumes it as the driver-station joystick |
 
 Claim rules. The Claim `token` is chosen by `romi_base` and is the secret a
@@ -469,10 +597,16 @@ telemetry period, so the 32U4 detects it and latches it until reported:
 
 - *impact*: acceleration beyond a threshold that the commanded motion does
   not explain;
-- *skid*: gyro yaw rate disagreeing with the yaw rate implied by the wheels.
+- *skid*: gyro yaw rate disagreeing with the yaw rate implied by the wheels
+  by more than 60 degrees per second, with hysteresis before it re-arms (40
+  degrees per second raised a false skid every time a pivot jog stopped,
+  because the filtered wheel velocity lags the gyro).
 
 Each sets a flag and a counter and records the peak magnitude. Tilt and
-slope are derived on the Pi from the accelerometer axes.
+slope are derived on the Pi from the accelerometer axes. The counters travel
+in the slow frame, so `romi_base` publishes a `/romi/bump` message up to 1 s
+after the hit (one per increase; the first slow frame only sets the
+baseline).
 
 Rates, frame sizes and thresholds are **PROVISIONAL**.
 
@@ -500,20 +634,63 @@ There is no migration. Nothing in the existing I2C shared-buffer link
 (`a_star.py`, `romi_ros_fw`) has to keep working while the new design is
 built.
 
-## 12. Open items
+## 12. Open items and settled decisions
 
-- **Verb names** for `JOG` and `SEG`.
-- **Provisioning tool** for the EEPROM name and UID (3.5).
-- **WPILib output mapping and resend** (3.8).
+**Settled in sprint 001:**
+
+- **Verb names**: `JOG` and `SEG` are what the wire format (section 14) and both
+  codecs use.
+- **Provisioning tool** for the EEPROM name and UID: `romi-provision`, with
+  `romi_base` stopped (3.5).
+- **WPILib output mapping and resend** (3.8): output times `max_wheel_speed`,
+  resent at 20 Hz while enabled, stop on disable, disconnect and silence.
+- **ROS interface details** (6): message definitions and topic names are in
+  `ros/romi_interfaces` and implemented in `romi_base`.
+- **Segment queue depth**: 4, including the segment in progress (5.5).
+- **Landing and stalls** (5.4): a segment ends `done` only when the measured
+  travel of both wheels is within 3 mm of the commanded distance (a chained
+  segment hands over within a 30 mm following error); a blocked segment ends
+  `timeout` and the queue is cleared.
+- **Advisory time 0** gets the planned duration plus margin as its backstop,
+  so no segment is unbounded (5.4).
+- **Skid detection** fires above 60 degrees per second of gyro/wheel
+  disagreement and re-arms with hysteresis (9).
+- **No buzzer command** in the wire format: `/romi/play` is logged once and
+  ignored (6). The buzzer and pushbutton library code was dropped from the
+  32U4 build to fit flash (15.4).
+- **IMU access** is a hand-written polled TWI master, and motors, encoders,
+  buttons and LEDs use a vendored subset of the Pololu Romi32U4 library, not
+  the whole library or Arduino `Wire`; both are **UNVERIFIED** on hardware (3.3).
+- **Simulated UART baud**: 115200. A pty on macOS cannot be set to 250000
+  (pyserial fails with ENOTTY), and the simulator ignores baud settings; the
+  real UART stays at 250000 (3.4).
+- **Planner resync under corruption** (ticket 006): the planner acts on a
+  queue report only for segments the 32U4 has acknowledged, so moves stay
+  exact on a link with 0.3% corrupted bytes.
+- **Telemetry staleness**: `romi_base` treats 1 s without telemetry as a lost
+  link (`dead_link_ms`; the link library's own default of 200 ms aborted
+  motion on a loaded machine).
+
+**Still open:**
+
 - **Wire units and field widths** (5, 9): provisional values chosen in
   section 14; the stakeholder has not reviewed them.
-- **ROS interface details** (6): message definitions and topic names.
+- **Bench verification** (13, 15.4): the IMU on a shared bus, motor constants,
+  control gains, bump thresholds, the UART wiring and one RobotPy run on the
+  Pi. Tracked in `clasi/issues/bench-verification-and-pi-image.md`.
+- **Chained moves stop between them**: the planner brings the robot to rest
+  between chained moves instead of blending (tracked as a separate issue;
+  `clasi/issues/chained-moves-should-not-stop-between-them.md`).
+- **WPILib joystick** (3.8, UC-017): the bridge must send a `DriverStation`
+  `>new_data` frame after each `Joystick` frame.
 
 ## 13. Early verification tasks
 
-1. RobotPy with the HALSim WebSocket extension runs on the Pi (3.8).
+1. RobotPy with the HALSim WebSocket extension runs on the Pi (3.8). Proven
+   in an arm64 Ubuntu 24.04 container; one run on the Pi remains.
 2. The 32U4 reads the IMU as master with the Pi attached and silent (3.3).
-3. The firmware fits in flash and RAM (3.6).
+   Needs the bench.
+3. The firmware fits in flash and RAM (3.6). Done: it fits (15.4).
 
 
 ## 14. Wire format (PROVISIONAL, chosen so work can start)
@@ -647,7 +824,9 @@ software against a simulated robot.
   acceleration and tilt.
 - Battery voltage, buttons, EEPROM contents (kept in a file).
 - Two serial ports, presented as pseudo-terminals at configurable paths,
-  standing in for the USB port and the UART.
+  standing in for the USB port and the UART. The simulated UART runs at
+  115200, not the real 250000: a pty on macOS cannot be set to 250000, and
+  the simulator ignores baud settings anyway.
 
 Faults it can inject on request: corrupt or drop bytes on a link, close a
 link, stall a wheel, slip a wheel, push or hit the robot, sag the battery,
@@ -671,19 +850,69 @@ ROS 2 Kilted on Ubuntu 24.04, runs unchanged in a container. On an Apple
 Silicon Mac the container is arm64, the same architecture as the Pi.
 
 One command brings up the whole simulated robot: simulated 32U4,
-`romi_base`, the WPILib bridge and the web gateway, with the web page
-reachable from the host's browser.
+`romi_base`, the WPILib bridge, the web gateway and a synthetic camera, with
+the web page reachable from the host's browser (`scripts/sim-up.sh`, which
+prints the URL; `scripts/sim-down.sh` stops it; `compose/docker-compose.yml`).
+`docs/running-the-simulation.md` is the run document.
+
+Layout of the containers, and why:
+
+- **`romi_sim` and `romi_base` share one container.** The simulated serial
+  ports are ptys, kernel objects of one machine; a symlink on a shared volume
+  dangles in another container.
+- The bridge, the gateway, the camera, a RobotPy program, test clients and
+  the scripted browser are separate containers on a compose network that
+  share one ROS 2 domain. ROS 2 discovery and data cross containers over UDP
+  (Fast DDS shared memory is not used between containers). The simulator's
+  control and truth channel is TCP.
+- The RobotPy HALSim client needs the bridge's IP address (3.8).
+- ROS tests of different levels use different domains so that they do not
+  hear each other; the end-to-end level has its own.
 
 ### 15.4 What simulation retires, and what it does not
 
-- Verification task 3 (firmware size) is checked without hardware by
-  compiling the sketch for the 32U4 in a container and reading the reported
-  flash and RAM use.
-- Verification task 1 (RobotPy on the Pi) is mostly retired by running it
-  in an arm64 Ubuntu 24.04 container. The Pi itself still needs one run.
-- Verification task 2 (the IMU on a shared bus) needs the bench.
-- Motor constants, control gains, bump thresholds and the UART wiring need
-  the bench. Gains tuned in simulation are starting points only.
+Results of sprint 001:
+
+- **Verification task 3 (firmware size): retired.** The sketch (the 9 core
+  files plus the Arduino HAL) compiles for the 32U4 in a container
+  (`scripts/test-all.sh avr`): **flash 27,696 of 28,672 bytes (96.6%), RAM
+  1,272 of 2,000 bytes (63.6%)**, with no floating point in the image. (Static RAM only: the
+  2,000-byte budget leaves part of the 32U4's RAM for the stack.)
+  Getting there took a fixed-point motion engine (no `float`, no 64-bit
+  arithmetic), a vendored subset of the Pololu Romi32U4 library for motors and
+  encoders instead of the whole library (the buzzer and pushbutton classes
+  came with it and were dropped, so there is no buzzer command), and a bare
+  polled TWI master for the IMU instead of `Wire` (3.3, 12). Control-cycle
+  time on the 32U4 is not measured; by operation count a 10 ms cycle costs
+  about 1.5 to 2.5 ms. The 64-byte serial receive buffer holds 2.5 ms of
+  traffic at 250,000 baud, so if the bench shows receive overruns, raise
+  `SERIAL_RX_BUFFER_SIZE` (about 700 bytes of RAM are free).
+- **Verification task 1 (RobotPy): mostly retired.** RobotPy 2026.2.2 with the
+  HALSim WebSocket extension runs in an arm64 Ubuntu 24.04 container (the Pi's
+  OS and architecture) against the bridge: connect, claim and refusal, enable,
+  motor output reaching `wheel_cmd`, encoders and gyro coming back, stop on
+  disable, on process kill and on silence, the program on the same host and
+  in a second container (3.8; `scripts/test-all.sh wpilib` and the end-to-end
+  level). **The Pi itself still needs one confirming run.**
+- **End to end:** every use case that needs no hardware passes through its real
+  entry point against ground truth (16, `tests/e2e`), except that a gamepad
+  reaching a WPILib program (UC-017) fails until the bridge defect in 3.8 is
+  fixed. The square tour (a 500 mm straight at 200 mm/s and a 400 mm square
+  with 90 degree pivots, through `/romi/move` goals) lands within 0.3 mm of 500
+  mm and within 2.1 mm and 0.1 degrees of its start. Its chart shows what is
+  **not** tuned: the measured wheel speed overshoots a 200 mm/s command by
+  about 28% on the way up (peak about 257 mm/s) and swings back to about
+  -47 mm/s at a stop (-197 mm/s at the pivots' stops).
+
+What simulation does not retire, and needs the bench:
+
+- Verification task 2 (the IMU on a shared bus), and the hand-written TWI master
+  and vendored motor and encoder code, which compile and link but are
+  unverified on hardware.
+- Motor constants, control gains (the overshoot above is the visible symptom),
+  bump thresholds, the control-cycle time and the UART wiring. Gains tuned in
+  simulation are starting points only.
+- One RobotPy run on the Pi.
 
 ## 16. Test levels
 
@@ -697,4 +926,7 @@ reachable from the host's browser.
    and lease behaviour.
 5. End to end: each use case that does not need hardware, driven through
    its real entry point (ROS client, HTTP/WebSocket, WPILib program, web
-   page) and judged against the simulated robot's ground truth.
+   page) and judged against the simulated robot's ground truth. Run by
+   `scripts/test-all.sh e2e` on the whole container stack of 15.3, with
+   faults injected over the simulator's control channel (corrupted link,
+   dropped link, stalled wheel, push) and the square tour of 15.4.

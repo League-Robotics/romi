@@ -11,5 +11,7 @@ against the simulator's ground truth (`SimProcess.state()`).
   separate process, `owner_proc.py`, that the test kills); `test_state.py` republished
   topics vs truth; `test_faults.py` corruption, link drop, stalled wheel.
 - Each test gets a fresh simulator and node, and the process uses its own
-  `ROS_DOMAIN_ID` so it does not disturb other ROS test processes.
+  `ROS_DOMAIN_ID` so it does not disturb other ROS test processes in the container, and
+  `ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST` so it cannot hear other containers on the docker
+  network (container pids are alike, so the domain alone does not isolate runs).
 - Known defects are `xfail` with the reason in the marker (see `-rx` output).

@@ -45,7 +45,7 @@ docker run --rm "$RP_IMAGE" bash -c 'echo "arch=$(uname -m)"; . /etc/os-release;
 cat "$OUT/versions.txt"
 
 docker network create "$NET" >/dev/null
-ROMI_DOCKER_ARGS="--name $ROS_C --network $NET" scripts/ros-container.sh bash -c "
+ROMI_DOCKER_ARGS="--name $ROS_C --network $NET -e ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST" scripts/ros-container.sh bash -c "
   python3 $PKG/test/fake_romi_base.py /work/$EV --hold-claim other-driver --ctl /work/$OUT &
   ros2 run romi_wpilib_bridge romi_wpilib_bridge --ros-args -p host:=0.0.0.0 -p heartbeat_s:=1.0 &
   wait" > "$OUT/ros.log" 2>&1 &

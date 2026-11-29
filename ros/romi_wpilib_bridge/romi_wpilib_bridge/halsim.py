@@ -7,7 +7,7 @@ unit-tested on the host with recorded HALSim JSON (``test/pure``):
   ``{"type": ..., "device": ..., "data": {...}}``; keys starting with ``<`` are
   sent by the robot program, ``>`` are sent to it, ``<>`` go both ways);
 * the channel mapping between WPILib and the Romi (see
-  ``docs/design/spec-addenda/wpilib-mapping.md``);
+  ``docs/design/specification.md section 3.8``);
 * the resend policy that turns "a motor output holds until changed" into the
   short-lived ``wheel_cmd`` jogs that ``romi_base`` accepts.
 
