@@ -1,7 +1,7 @@
 ---
 id: '017'
 title: One-command compose bring-up, end-to-end tests and run document
-status: done
+status: in-progress
 use-cases:
 - SUC-001
 - SUC-002

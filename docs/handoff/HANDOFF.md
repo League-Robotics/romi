@@ -4,6 +4,26 @@ Written by the team-lead session on the old machine for whoever picks this
 up on Cortland (a new Claude session will not have the old conversation,
 its scratch directory or its memory files; everything needed is here).
 
+## UPDATE, later the same day: everything is on `main`
+
+Eric asked for all of it on `main`, so pick up from `main`. This overrides
+the branch and worktree details below.
+
+- Ticket branches 017 and 019 were merged into the sprint branch (clean, no
+  conflicts) and the sprint branch was merged into `main` and pushed.
+- **No worktrees are needed.** Ignore "recreate the worktrees" below. The
+  entries in `.worktree-audit.json` are stale.
+- The merge was for the move, not a process close. In CLASI the sprint is
+  still `executing`, the execution lock is still held, and tickets 017 and
+  019 are still `in-progress`. Their verification below is still owed:
+  do it on `main` (or a fresh branch), then `move_ticket_to_done`.
+- On the merged tree the host levels pass: cpp, python (270), pi-logic
+  (45). ROS, ros-sim, e2e, wpilib, web and avr have **not** been run on it
+  (Docker was down). 017 and 019 had never been tested together before
+  this merge, beyond those host levels.
+- The sprint and ticket branches are still on origin and can be deleted
+  once the sprint is closed.
+
 ## Where things stand
 
 Sprint `001-simulated-robot-end-to-end` is in phase `executing`, execution
