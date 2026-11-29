@@ -30,3 +30,6 @@ node_modules/
 ros/**/build/
 ros/**/install/
 ros/**/log/
+
+# dotconfig — assembled env files contain decrypted secrets
+!.env.example
