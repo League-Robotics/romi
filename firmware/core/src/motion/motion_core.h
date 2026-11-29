@@ -50,7 +50,9 @@ struct MotionData {
   Mode mode_;
   bool jog_;
   uint8_t jog_id_;
-  int32_t ref_[2];          // reference wheel velocity, vq
+  int32_t ref_[2];          // reference wheel velocity at the generator's time (published), vq
+  int32_t refc_[2];         // the same one period earlier: what the loop tracks now, vq
+  int32_t rdp_[2];          // reference travel of the period just measured, nm
   int32_t jog_left_;        // us until the jog expires
   int32_t ramp_tgt_[2], ramp_rate_[2], ramp_left_;   // vq, vq/2^20us, us
   motion::SegProfile seg_;  // segment in progress
@@ -63,8 +65,10 @@ struct MotionData {
   uint16_t seg_adv_ms_;
 
   // ---- wheel and yaw control
-  int32_t vf_[2];           // filtered measured velocity, vq
+  int32_t vf_[2];           // estimated wheel velocity, vq (wheel_est)
+  int32_t eps_[2];          // estimator position residual, nm
   int32_t e_[2];            // position error, nm (reference - measured)
+  int32_t yint_, yvp_;      // yaw loop integral and applied differential speed, vq
   int32_t yaw_err_;         // reference heading - fused heading, as wheel arc nm
   int32_t x_rem_, y_rem_, yaw_rem_;   // pose remainders (nm, nm, udeg)
   motion::WheelPid pid_[2];

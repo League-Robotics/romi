@@ -153,32 +153,40 @@ TEST_CASE("fixed engine: pose remainders keep sub-unit increments") {
 TEST_CASE("fixed engine: wheel PI loop gains, saturation and anti-windup") {
   WheelPid pid;
   bool sat = false;
-  const uint32_t dt_q20 = (10000u * 16384u) / 15625u;   // 10 ms
-  const int32_t ff = kFfQ16;                              // nominal battery
-  // At the reference with no error: duty = 1.3 * v.
-  CHECK(pid.update(100 * 4096, 100 * 4096, dt_q20, ff, &sat) == 130);
+  const uint32_t dt_q20 =
+      (static_cast<uint32_t>(kControlPeriodUs) * 16384u) / 15625u;   // one period
+  const double dt_s = kControlPeriodUs * 1e-6;
+  const int32_t ff = 130 * 256;   // feedforward duty, Q8 (computed by the caller)
+  // At the reference with no error: duty = the feedforward.
+  CHECK(pid.update(ff, 100 * 4096, 100 * 4096, dt_q20, &sat) == 130);
   CHECK_FALSE(sat);
-  // 10 mm/s error: kp 0.8 -> +8, plus the integrator's first step (8*10*0.01 = 0.8).
+  // 10 mm/s error: kp * 10 now; the integrator's first step (ki * 10 * dt) shows
+  // in the next call.
   pid.reset();
-  const int16_t d = pid.update(110 * 4096, 100 * 4096, dt_q20, ff, &sat);
-  CHECK(d == 143 + 8);
+  const int16_t d = pid.update(ff, 110 * 4096, 100 * 4096, dt_q20, &sat);
+  CHECK(abs(d - (130 + static_cast<int>(kKpDutyPerMmps * 10))) <= 1);
+  const int16_t d2 = pid.update(ff, 110 * 4096, 100 * 4096, dt_q20, &sat);
+  CHECK(abs(d2 - d - static_cast<int>(kKiDutyPerMmpsS * 10 * dt_s)) <= 1);
   // Saturation sets the flag, clamps to the duty limit, and does not wind up:
   pid.reset();
   for (int i = 0; i < 500; ++i) {
     sat = false;
-    CHECK(pid.update(1500 * 4096, 0, dt_q20, ff, &sat) == romi_fw::kDutyMax);
+    CHECK(pid.update(1500 * 256, 0, 0, dt_q20, &sat) == romi_fw::kDutyMax);
     CHECK(sat);
   }
   sat = false;
   // An immediate reversal must come out of saturation without 500 steps of windup.
-  int16_t out = pid.update(-100 * 4096, 0, dt_q20, ff, &sat);
+  int16_t out = pid.update(-100 * 256, 0, 0, dt_q20, &sat);
   CHECK(out < 0);
-  // Integral clamp: a long steady error settles at +-600 duty of integral.
+  // Integral clamp: a long steady error settles at +-kIntegralMaxDuty of integral.
   pid.reset();
   int16_t last = 0;
-  for (int i = 0; i < 5000; ++i) {
+  for (int i = 0; i < 20000; ++i) {
     sat = false;
-    last = pid.update(0, -100 * 4096, dt_q20, ff, &sat);   // err +100 mm/s, v_cmd 0
+    last = pid.update(0, 0, -100 * 4096, dt_q20, &sat);   // err +100 mm/s, v_cmd 0
   }
-  CHECK(last == 680);   // kp 80 + integral clamp 600, below the duty limit
+  CHECK(abs(last - (static_cast<int>(kKpDutyPerMmps * 100) + kIntegralMaxDuty)) <= 1);   // P + integral clamp
+  // At rest the integrator is dropped: no leftover drives the wheel.
+  pid.update(0, 0, 0, dt_q20, &sat, true);
+  CHECK(pid.update(0, 0, 0, dt_q20, &sat) == 0);
 }

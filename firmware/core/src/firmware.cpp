@@ -31,7 +31,7 @@ const size_t kRxChunk = 32;
 const size_t kRxMaxPerStep = 96;
 // A gap between step() calls longer than this means the loop overran (two
 // control periods): counted in TLM_SLOW loop_overruns.
-const uint32_t kLoopBudgetUs = 20000;
+const uint32_t kLoopBudgetUs = 2 * motion::kControlPeriodUs;
 // 'DEVICE:...' line + '\n'.
 const size_t kTxScratch = kMaxTextLine + 2;
 

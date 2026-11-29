@@ -81,6 +81,7 @@ void MotionCore::refresh_state() {
 void MotionCore::release_hold() {
   e_[0] = e_[1] = 0;
   yaw_err_ = 0;
+  yint_ = yvp_ = 0;
   pid_[0].reset();
   pid_[1].reset();
   duty_[0] = duty_[1] = 0;
@@ -106,6 +107,7 @@ uint8_t MotionCore::apply(const Message& m) {
       estop_ = false;
       e_[0] = e_[1] = 0;
       yaw_err_ = 0;
+      yint_ = yvp_ = 0;
       idle_cnt_ = 0;
       break;
     case MSG_JOG: st = do_jog(m); break;
@@ -483,36 +485,84 @@ void MotionCore::cycle(uint32_t dt_us, const MotionInputs& in) {
     pose_advance(&st_.x, &x_rem_, &st_.y, &y_rem_, &st_.yaw, &yaw_rem_,
                  (dm[0] + dm[1]) / 2, fdth);
   }
-  for (int w = 0; w < 2; ++w) {
-    // vq = nm * 4096 / us, split so no intermediate exceeds 32 bits.
-    const int32_t vm = (dm[w] / dt) * kVqOne + ((dm[w] % dt) * kVqOne) / dt;
-    vf_[w] += mulshr(vm - vf_[w], kVelFilterQ16, 16);
-  }
-
   // Reference. Held while the gyro bias is being measured.
-  int32_t rd[2] = {0, 0};   // reference wheel travel this cycle, nm
+  // The loop runs ONE PERIOD BEHIND the generator (ticket 019). rk is the
+  // generator's reference before this cycle's advance (now), ref_ after it
+  // (the end of the coming period). The duty computed now acts during the
+  // coming period, so the feedforward is taken from the profile over exactly
+  // that period: no zero-order-hold error, the acceleration term is already
+  // off in the period after a ramp ends. The price is one period of latency
+  // between the published reference and the wheel. The position error
+  // compares the reference travel of the period just measured (rdp_) with the
+  // measured travel.
+  const int32_t rk[2] = {ref_[0], ref_[1]};
+  const int32_t dref[2] = {rk[0] - refc_[0], rk[1] - refc_[1]};   // last period, vq
+  refc_[0] = rk[0];
+  refc_[1] = rk[1];
+  int32_t rd[2] = {0, 0};   // reference wheel travel of the coming period, nm
   if (cfg && !estop_ && !fusion_.calibrating()) advance_ref(dt, rd);
+  const int32_t rdp[2] = {rdp_[0], rdp_[1]};   // travel of the period just measured
+  rdp_[0] = rd[0];
+  rdp_[1] = rd[1];
+
+  for (int w = 0; w < 2; ++w) {
+    // Speed estimator: alpha-beta tracker on the wheel position, aided by the
+    // reference acceleration over the period just measured (the wheel is being
+    // driven to follow it, so a ramp is predicted with no lag). Predicted
+    // travel of this cycle is (v + dref/2) * dt; the innovation (counts seen
+    // minus predicted, plus the position residual carried over) corrects both
+    // position and speed.
+    const int32_t s = clamp32(
+        eps_[w] + dm[w] - mulshr(vf_[w] + dref[w] / 2, dt, kVqBits),
+        -(1L << 28), 1L << 28);
+    eps_[w] = s - mulshr(s, kEstGQ16, 16);
+    vf_[w] += dref[w] + mulshr(s, kEstHQ20, 20);
+  }
 
   bool sat = false;
   if (!cfg || estop_) {
     release_hold();
   } else {
     for (int w = 0; w < 2; ++w)
-      e_[w] = no_hold_ ? 0 : clamp32(e_[w] + rd[w] - dm[w], -kPosErrMaxNm, kPosErrMaxNm);
-    // Close yaw on the fused heading: shift the wheel position targets
-    // differentially so the gyro-measured heading follows the reference.
-    if (fusion_.gyro_in_use()) {
-      yaw_err_ = no_hold_ ? 0 : clamp32(yaw_err_ + (rd[1] - rd[0]) -
+      e_[w] = no_hold_ ? 0 : clamp32(e_[w] + rdp[w] - dm[w], -kPosErrMaxNm, kPosErrMaxNm);
+    // Idle = the generator is done AND the loop has caught up with it (the
+    // generator runs one period ahead, the last period still has to be driven).
+    const bool idle = mode_ == M_IDLE && abs32(rk[0]) <= kNearZeroVq &&
+                      abs32(rk[1]) <= kNearZeroVq;
+    // Close yaw on the fused heading: a PI law turns the heading error into a
+    // differential wheel speed (right +yv/2, left -yv/2) that is added to the
+    // wheel commands. The wheel travel it causes is added to the reference
+    // travel of the position error (target shift), so the position loop does
+    // not undo it and the hold does not pivot back at the stop. Frozen at rest:
+    // an integral inside the motor dead band would wind up unseen and kick a
+    // wheel half a second after the stop.
+    int32_t yt = 0;   // target differential speed
+    if (idle) {
+      yaw_err_ = 0;
+      yint_ = 0;
+    } else if (fusion_.gyro_in_use()) {
+      yaw_err_ = no_hold_ ? 0 : clamp32(yaw_err_ + (rdp[1] - rdp[0]) -
                              mulshr(fdth, static_cast<int32_t>(arc_k_), 16),
                          -kYawErrMaxNm, kYawErrMaxNm);
-      const int32_t dyc =
-          mulshr(yaw_err_, static_cast<int32_t>(dt_q20) * kKyawQ8, 28) / 2;
-      e_[0] -= dyc;
-      e_[1] += dyc;
+      yint_ = clamp32(yint_ + mulshr(yaw_err_, kYawKiQ20, 20), -kPosCorrMaxVq, kPosCorrMaxVq);
+      yt = clamp32(mulshr(yaw_err_, kYawKpQ20, 20) + yint_, -2 * kPosCorrMaxVq,
+                   2 * kPosCorrMaxVq);
     } else {
       yaw_err_ = 0;
+      yint_ = 0;
     }
-    const bool idle = mode_ == M_IDLE;
+    // The correction respects the wheels' own acceleration limit (both wheels,
+    // so twice per wheel), also when it ends: a sudden heading error (a skid, a
+    // push) or the stop must not become an instant wheel reversal.
+    const int32_t slew = mulshr(static_cast<int32_t>(accel_) << 13,
+                                static_cast<int32_t>(dt_q20), 20);
+    const int32_t yv = yvp_ + clamp32(yt - yvp_, -slew, slew);
+    {
+      const int32_t shift = mulshr(yvp_ / 2, dt, kVqBits);   // nm, applied last period
+      e_[0] -= shift;
+      e_[1] += shift;
+      yvp_ = yv;
+    }
     if (idle) {
       if (idle_cnt_ < 0xFFFF) ++idle_cnt_;
     } else {
@@ -528,15 +578,38 @@ void MotionCore::cycle(uint32_t dt_us, const MotionInputs& in) {
                         kBatteryScaleMinQ8, kBatteryScaleMaxQ8);
       const int32_t ff_q16 = (kFfQ16 * scale) >> 8;
       const int32_t hold_thr = static_cast<int32_t>(count_nm_ / 5 * 4);   // 0.8 count
+      // Acceleration the feedforward may use: 1.25 x the configured limit (the
+      // clamp also keeps dn * kControlHz inside 32 bits after a stalled cycle).
+      const int32_t dn_max = static_cast<int32_t>(accel_) * (kVqOne + kVqOne / 4) /
+                             static_cast<int32_t>(kControlHz);
       for (int w = 0; w < 2; ++w) {
         if (idle && abs32(e_[w]) < hold_thr) {
           duty_[w] = 0;
           continue;
         }
+        // Position error -> speed correction, with a dead zone: a residual
+        // below kPosDeadNm is not worth reversing a wheel through its motor
+        // dead band for (that limit-cycles at stand-still).
+        const int32_t ed = e_[w] > kPosDeadNm ? e_[w] - kPosDeadNm
+                           : (e_[w] < -kPosDeadNm ? e_[w] + kPosDeadNm : 0);
+        // The reference of this wheel is at rest (done, or settling while the
+        // measurement catches up): the hold gain, not the tracking gain.
+        const bool rest = abs32(rk[w]) <= kNearZeroVq && abs32(ref_[w]) <= kNearZeroVq;
         const int32_t corr = clamp32(
-            mulshr(e_[w], idle ? kKposHoldQ20 : kKposQ20, 20), -kPosCorrMaxVq,
-            kPosCorrMaxVq);
-        duty_[w] = pid_[w].update(ref_[w] + corr, vf_[w], dt_q20, ff_q16, &sat);
+            mulshr(ed, rest ? kKposHoldQ20 : kKposQ20, 20), -kPosCorrMaxVq,
+            kPosCorrMaxVq) + (w ? yv / 2 : -(yv / 2));
+        const int32_t cmd = rk[w] + corr;
+        // Feedforward over the coming period = the inverse of the motor
+        // model at the speed the motor must be driven TOWARD to follow the
+        // reference: x = mean reference speed + tau * acceleration (the lag
+        // made transparent), duty = x / gain + sign(x) * dead band.
+        const int32_t dn = ref_[w] - rk[w];                  // vq per period
+        const int32_t a_q = clamp32(dn, -dn_max, dn_max) *
+                            static_cast<int32_t>(kControlHz);   // vq per second
+        const int32_t x = rk[w] + dn / 2 + corr + mulshr(a_q, kTauFfQ16, 16);
+        const int32_t db = (clamp32(x, -kDbRampVq, kDbRampVq) * kDbQ8) / kDbRampVq;
+        const int32_t ff = mulshr(x, ff_q16, 20) + db;
+        duty_[w] = pid_[w].update(ff, cmd, vf_[w], dt_q20, &sat, rest);
       }
     }
   }

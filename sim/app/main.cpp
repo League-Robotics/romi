@@ -23,6 +23,9 @@ using romi_fw::Port;
 
 namespace {
 
+// Sleep between firmware steps of the real-time loop, microseconds.
+const useconds_t kLoopSleepUs = 250;
+
 volatile sig_atomic_t g_quit = 0;
 void on_signal(int) { g_quit = 1; }
 
@@ -136,8 +139,13 @@ int main(int argc, char** argv) {
     server.add_pollfds(&fds);
     // The pty masters are deliberately not polled: with no host side open
     // they report hangup continuously on some kernels, which would spin.
-    // ~1 kHz firmware loop; a control-channel request wakes us earlier.
-    poll(fds.data(), static_cast<nfds_t>(fds.size()), 1);
+    // Firmware loop at a few kHz (ticket 019). The wheel loop runs a cycle on
+    // the first firmware step at or after its period (4 ms at 250 Hz), so the
+    // step interval is the cadence's jitter: poll(1 ms) really sleeps 1.1 to
+    // 1.3 ms and turned a 4 ms period into about 5 ms. A control-channel
+    // request still wakes us early.
+    poll(fds.data(), static_cast<nfds_t>(fds.size()), 0);
+    usleep(kLoopSleepUs);
 
     server.service();
 
